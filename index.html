@@ -907,5 +907,605 @@
 
     updateHud();
   </script>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, update, onValue, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDxovrk8AJA_UwwbllpPaLjhVBWMKWQBnA",
+      authDomain: "mimic-phonev1.firebaseapp.com",
+      databaseURL: "https://mimic-phonev1-default-rtdb.firebaseio.com",
+      projectId: "mimic-phonev1",
+      storageBucket: "mimic-phonev1.firebasestorage.app",
+      messagingSenderId: "433274522636",
+      appId: "1:433274522636:web:193f47f01b2a1d0b01f229"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const MAX_PLAYERS = 15;
+    const TOTAL_ROUNDS = 5;
+    const MAX_RECORD_MS = 5000;
+
+    const SOUND_BANK = [
+      { id: "alarm", label: "⏰ Alarma de despertador", hint: "Pi-pi-pi insistente de lunes a la mañana", type: "synth", fn: playAlarm },
+      { id: "laser", label: "🔫 Láser retro / arcade", hint: "Piu-piu clásico de maquinitas", type: "synth", fn: playLaser },
+      { id: "siren", label: "🚨 Sirena de patrulla", hint: "Uiu-uiu ascendente y descendente", type: "synth", fn: playSiren },
+      { id: "ding", label: "🔔 Campana de recepción / ascensor", hint: "Ding! claro y agudo", type: "synth", fn: playDing },
+      { id: "boing", label: "🌀 Resorte / Boing cómico", hint: "Boi-oi-oing elástico", type: "synth", fn: playBoing },
+      { id: "horn", label: "📯 Bocina de barco / camión", hint: "Boooo grave y potente", type: "synth", fn: playHorn },
+      { id: "powerup", label: "⭐ Power-up de videojuego", hint: "Escalera rápida hacia arriba", type: "synth", fn: playPowerUp },
+      { id: "trombone", label: "🎺 Trombón de chasco", hint: "Wah-wah-wah-waaaah", type: "synth", fn: playSadTrombone }
+    ];
+
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playAlarm() {
+      const ctx = getAudioCtx();
+      for (let i = 0; i < 4; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(920, ctx.currentTime + i * 0.22);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime + i * 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.22 + 0.16);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.22);
+        osc.stop(ctx.currentTime + i * 0.22 + 0.17);
+      }
+    }
+
+    function playLaser() {
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(1200, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + 0.28);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.29);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.3);
+    }
+
+    function playSiren() {
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(880, ctx.currentTime + 0.4);
+      osc.frequency.linearRampToValueAtTime(520, ctx.currentTime + 0.8);
+      gain.gain.setValueAtTime(0.16, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.85);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.86);
+    }
+
+    function playDing() {
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(1320, ctx.currentTime);
+      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.72);
+    }
+
+    function playBoing() {
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(170, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(640, ctx.currentTime + 0.22);
+      osc.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + 0.45);
+      osc.frequency.exponentialRampToValueAtTime(520, ctx.currentTime + 0.7);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.75);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.76);
+    }
+
+    function playHorn() {
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(115, ctx.currentTime);
+      gain.gain.setValueAtTime(0.16, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.75);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.76);
+    }
+
+    function playPowerUp() {
+      const ctx = getAudioCtx();
+      const notes = [330, 392, 523, 659, 784];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.08);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.08 + 0.12);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.08);
+        osc.stop(ctx.currentTime + idx * 0.08 + 0.13);
+      });
+    }
+
+    function playSadTrombone() {
+      const ctx = getAudioCtx();
+      const steps = [
+        { f: 311, t: 0, d: 0.25 },
+        { f: 293, t: 0.28, d: 0.25 },
+        { f: 277, t: 0.56, d: 0.25 },
+        { f: 261, t: 0.84, d: 0.55 }
+      ];
+      steps.forEach(s => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(s.f, ctx.currentTime + s.t);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime + s.t);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + s.t + s.d);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(ctx.currentTime + s.t);
+        osc.stop(ctx.currentTime + s.t + s.d + 0.02);
+      });
+    }
+
+    let currentAudioEl = null;
+    function triggerSound(soundObj) {
+      if (!soundObj) return;
+      if (currentAudioEl) {
+        currentAudioEl.pause();
+        currentAudioEl = null;
+      }
+      if (soundObj.type === "file" && soundObj.url) {
+        currentAudioEl = new Audio(soundObj.url);
+        currentAudioEl.play().catch(() => {});
+      } else if (typeof soundObj.fn === "function") {
+        soundObj.fn();
+      }
+    }
+
+    let meId = "p_" + Math.random().toString(36).slice(2, 7);
+    let roomCode = "";
+    let unsubscribeRoom = null;
+    let lastSyncedRound = 0;
+    let localBlobsByPlayer = {}; // { [playerId]: objectUrl }
+
+    let roomState = {
+      phase: "lobby",
+      round: 1,
+      currentSoundId: null,
+      players: {},
+      submissions: {}
+    };
+
+    const lobbyScreen = document.getElementById("lobbyScreen");
+    const roundScreen = document.getElementById("roundScreen");
+    const endScreen = document.getElementById("endScreen");
+
+    function showScreen(el) {
+      [lobbyScreen, roundScreen, endScreen].forEach(s => s.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    function getPlayersArray() {
+      return Object.values(roomState.players || {});
+    }
+
+    function getSubmissionsArray() {
+      return Object.values(roomState.submissions || {});
+    }
+
+    function getCurrentSound() {
+      return SOUND_BANK.find(s => s.id === roomState.currentSoundId) || SOUND_BANK[0];
+    }
+
+    function updateHud() {
+      const playersArr = getPlayersArray();
+      document.getElementById("hudRoom").textContent = "Sala: " + (roomCode || "---");
+      document.getElementById("hudPlayers").textContent = `${playersArr.length} / ${MAX_PLAYERS} jugadores`;
+      document.getElementById("hudRound").textContent = `Ronda ${Math.min(roomState.round || 1, TOTAL_ROUNDS)} / ${TOTAL_ROUNDS}`;
+      document.getElementById("soundPoolCount").textContent = `${SOUND_BANK.length} sonidos listos`;
+      document.getElementById("startMatchBtn").disabled = playersArr.length < 1 || !roomCode;
+    }
+
+    function renderLobbyPlayers() {
+      const list = document.getElementById("lobbyPlayersList");
+      list.innerHTML = "";
+      getPlayersArray().forEach(p => {
+        const div = document.createElement("div");
+        div.className = "player-card";
+        div.innerHTML = `<span>${p.name}</span><span class="score-badge">${p.score || 0} pts</span>`;
+        list.appendChild(div);
+      });
+      updateHud();
+    }
+
+    function renderSubmissions() {
+      const grid = document.getElementById("submissionsGrid");
+      grid.innerHTML = "";
+      const subs = getSubmissionsArray();
+
+      if (!subs.length) {
+        grid.innerHTML = `<div class="sub-card">Todavía no hay imitaciones registradas en esta ronda. ¡Grabá la tuya arriba!</div>`;
+        return;
+      }
+
+      subs.forEach(sub => {
+        const votesMap = sub.votesGivenBy || {};
+        const myVote = votesMap[meId] || 0;
+        const totalVotes = Object.values(votesMap).reduce((a, b) => a + Number(b || 0), 0);
+        const playableUrl = localBlobsByPlayer[sub.playerId] || sub.audioUrl || "";
+
+        const card = document.createElement("div");
+        card.className = "sub-card";
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${sub.playerName}</strong>
+            <span class="score-badge">${totalVotes} pts</span>
+          </div>
+          ${playableUrl
+            ? `<audio controls src="${playableUrl}" style="width:100%; height:36px;"></audio>`
+            : `<div style="font-size:0.8rem; color:var(--muted);">Imitación enviada (reproducible en el dispositivo que grabó si no hay URL compartida).</div>`
+          }
+          <div class="vote-row">
+            ${[1, 2, 3].map(pts => `
+              <button type="button" class="vote-btn ${myVote === pts ? "selected" : ""}" data-sub="${sub.playerId}" data-pts="${pts}">
+                ${pts} pt${pts > 1 ? "s" : ""}
+              </button>
+            `).join("")}
+          </div>
+        `;
+
+        card.querySelectorAll(".vote-btn").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            if (!roomCode) return;
+            const pts = Number(btn.dataset.pts);
+            await set(ref(db, `rooms/${roomCode}/submissions/${sub.playerId}/votesGivenBy/${meId}`), pts);
+          });
+        });
+
+        grid.appendChild(card);
+      });
+    }
+
+    function renderEndScreen() {
+      const sorted = [...getPlayersArray()].sort((a, b) => (b.score || 0) - (a.score || 0));
+      const winner = sorted[0];
+      document.getElementById("winnerBanner").textContent = winner
+        ? `Ganador/a: ${winner.name} con ${winner.score || 0} puntos.`
+        : "¡Partida terminada!";
+
+      const list = document.getElementById("finalScoresList");
+      list.innerHTML = "";
+      sorted.forEach((p, idx) => {
+        const div = document.createElement("div");
+        div.className = "player-card";
+        div.innerHTML = `<span>#${idx + 1} ${p.name}</span><span class="score-badge">${p.score || 0} pts</span>`;
+        list.appendChild(div);
+      });
+    }
+
+    function syncFromFirebase(data) {
+      roomState = {
+        phase: data?.phase || "lobby",
+        round: Number(data?.round || 1),
+        currentSoundId: data?.currentSoundId || null,
+        players: data?.players || {},
+        submissions: data?.submissions || {}
+      };
+
+      renderLobbyPlayers();
+
+      if (roomState.phase === "lobby") {
+        lastSyncedRound = 0;
+        showScreen(lobbyScreen);
+      } else if (roomState.phase === "round") {
+        const soundObj = getCurrentSound();
+        document.getElementById("roundSoundTitle").textContent = soundObj.label;
+        document.getElementById("roundSoundHint").textContent = soundObj.hint;
+
+        if (lastSyncedRound !== roomState.round) {
+          lastSyncedRound = roomState.round;
+          document.getElementById("recStatusText").textContent = "Listo para grabar (hasta 5 seg)";
+          document.getElementById("recProgressBar").style.width = "0%";
+          document.getElementById("myPreviewAudio").style.display = "none";
+          setTimeout(() => triggerSound(soundObj), 250);
+        }
+
+        renderSubmissions();
+        showScreen(roundScreen);
+      } else if (roomState.phase === "ended") {
+        renderEndScreen();
+        showScreen(endScreen);
+      }
+
+      updateHud();
+    }
+
+    function listenToRoom(code) {
+      if (unsubscribeRoom) unsubscribeRoom();
+      const roomRef = ref(db, `rooms/${code}`);
+      unsubscribeRoom = onValue(roomRef, (snapshot) => {
+        syncFromFirebase(snapshot.val());
+      }, (err) => {
+        document.getElementById("lobbyFeedback").textContent = "Error al conectar con Firebase: " + err.message;
+      });
+    }
+
+    async function joinOrCreateRoom() {
+      const nameInput = document.getElementById("playerNameInput");
+      const roomInput = document.getElementById("roomCodeInput");
+      const feedback = document.getElementById("lobbyFeedback");
+
+      const cleanName = nameInput.value.trim().slice(0, 20);
+      if (!cleanName) {
+        feedback.textContent = "Escribí un apodo antes de entrar.";
+        return;
+      }
+
+      const targetCode = (roomInput.value.trim() || roomCode || Math.random().toString(36).slice(2, 7)).toUpperCase();
+      roomCode = targetCode;
+      roomInput.value = targetCode;
+
+      const currentPlayers = Object.values(roomState.players || {});
+      const alreadyInside = Boolean(roomState.players && roomState.players[meId]);
+
+      if (!alreadyInside && currentPlayers.length >= MAX_PLAYERS) {
+        feedback.textContent = `La sala ${targetCode} ya alcanzó el límite de ${MAX_PLAYERS} jugadores.`;
+        updateHud();
+        return;
+      }
+
+      const prevScore = alreadyInside ? (roomState.players[meId].score || 0) : 0;
+      await set(ref(db, `rooms/${targetCode}/players/${meId}`), {
+        id: meId,
+        name: cleanName,
+        score: prevScore
+      });
+
+      if (!roomState.phase) {
+        await update(ref(db, `rooms/${targetCode}`), {
+          phase: "lobby",
+          round: 1
+        });
+      }
+
+      listenToRoom(targetCode);
+      feedback.textContent = `Conectado a la sala ${targetCode}. Compartí este código con hasta 15 jugadores.`;
+    }
+
+    function pickRandomSoundId() {
+      const idx = Math.floor(Math.random() * SOUND_BANK.length);
+      return SOUND_BANK[idx].id;
+    }
+
+    async function startOrAdvanceRound(nextRoundNum) {
+      if (!roomCode) return;
+      const soundId = pickRandomSoundId();
+      await update(ref(db, `rooms/${roomCode}`), {
+        phase: "round",
+        round: nextRoundNum,
+        currentSoundId: soundId,
+        submissions: null
+      });
+    }
+
+    async function finishRoundAndAdvance() {
+      if (!roomCode) return;
+      const playersCopy = { ...(roomState.players || {}) };
+      const subs = getSubmissionsArray();
+
+      subs.forEach(sub => {
+        const gained = Object.values(sub.votesGivenBy || {}).reduce((a, b) => a + Number(b || 0), 0);
+        if (playersCopy[sub.playerId]) {
+          playersCopy[sub.playerId] = {
+            ...playersCopy[sub.playerId],
+            score: Number(playersCopy[sub.playerId].score || 0) + gained
+          };
+        }
+      });
+
+      await update(ref(db, `rooms/${roomCode}/players`), playersCopy);
+
+      if ((roomState.round || 1) < TOTAL_ROUNDS) {
+        await startOrAdvanceRound((roomState.round || 1) + 1);
+      } else {
+        await update(ref(db, `rooms/${roomCode}`), {
+          phase: "ended",
+          submissions: null
+        });
+      }
+    }
+
+    async function clearMatchFiles() {
+      Object.values(localBlobsByPlayer).forEach(url => {
+        if (url && url.startsWith("blob:")) URL.revokeObjectURL(url);
+      });
+      localBlobsByPlayer = {};
+
+      for (let i = SOUND_BANK.length - 1; i >= 0; i--) {
+        if (SOUND_BANK[i].type === "file" && SOUND_BANK[i].url?.startsWith("blob:")) {
+          URL.revokeObjectURL(SOUND_BANK[i].url);
+          SOUND_BANK.splice(i, 1);
+        }
+      }
+
+      const preview = document.getElementById("myPreviewAudio");
+      if (preview) {
+        preview.pause();
+        preview.removeAttribute("src");
+        preview.style.display = "none";
+      }
+
+      if (roomCode) {
+        await remove(ref(db, `rooms/${roomCode}/submissions`));
+      }
+
+      updateHud();
+      renderSubmissions();
+      document.getElementById("recStatusText").textContent = "Archivos de la partida eliminados.";
+    }
+
+    // Grabación con MediaRecorder (hasta 5 segundos)
+    let mediaRecorder = null;
+    let recChunks = [];
+    let recTimer = null;
+    let recInterval = null;
+
+    async function startRecording() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        document.getElementById("recStatusText").textContent = "Este navegador o contexto no permite micrófono (usá HTTPS).";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0) recChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          const url = URL.createObjectURL(blob);
+
+          if (localBlobsByPlayer[meId] && localBlobsByPlayer[meId].startsWith("blob:")) {
+            URL.revokeObjectURL(localBlobsByPlayer[meId]);
+          }
+          localBlobsByPlayer[meId] = url;
+
+          const preview = document.getElementById("myPreviewAudio");
+          preview.src = url;
+          preview.style.display = "inline-block";
+          document.getElementById("recStatusText").textContent = "¡Imitación grabada!";
+
+          const mePlayer = roomState.players?.[meId];
+          const existingVotes = roomState.submissions?.[meId]?.votesGivenBy || {};
+          if (roomCode && mePlayer) {
+            await set(ref(db, `rooms/${roomCode}/submissions/${meId}`), {
+              playerId: meId,
+              playerName: mePlayer.name,
+              votesGivenBy: existingVotes
+            });
+          }
+        };
+
+        const startedAt = Date.now();
+        mediaRecorder.start();
+        document.getElementById("recordBtn").disabled = true;
+        document.getElementById("stopRecordBtn").disabled = false;
+        document.getElementById("recStatusText").textContent = "Grabando (máx. 5 seg)...";
+
+        recInterval = setInterval(() => {
+          const elapsed = Date.now() - startedAt;
+          const pct = Math.min(100, (elapsed / MAX_RECORD_MS) * 100);
+          document.getElementById("recProgressBar").style.width = pct + "%";
+        }, 100);
+
+        recTimer = setTimeout(() => stopRecording(), MAX_RECORD_MS);
+      } catch (err) {
+        document.getElementById("recStatusText").textContent = "Permiso de micrófono denegado o no disponible.";
+      }
+    }
+
+    function stopRecording() {
+      clearTimeout(recTimer);
+      clearInterval(recInterval);
+      document.getElementById("recordBtn").disabled = false;
+      document.getElementById("stopRecordBtn").disabled = true;
+      document.getElementById("recProgressBar").style.width = "100%";
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
+    }
+
+    // Inyectar botón "Eliminar archivos de partida" si todavía no existe en el HTML
+    if (!document.getElementById("clearFilesBtn")) {
+      const clearBtn = document.createElement("button");
+      clearBtn.id = "clearFilesBtn";
+      clearBtn.type = "button";
+      clearBtn.className = "btn btn-ghost";
+      clearBtn.textContent = "🗑️ Eliminar archivos de partida";
+      clearBtn.addEventListener("click", clearMatchFiles);
+      const nextBtn = document.getElementById("nextRoundBtn");
+      if (nextBtn && nextBtn.parentElement) {
+        nextBtn.parentElement.prepend(clearBtn);
+      }
+    }
+
+    document.getElementById("joinCreateBtn").addEventListener("click", joinOrCreateRoom);
+
+    document.getElementById("customAudioInput").addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      files.forEach(file => {
+        const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
+        SOUND_BANK.push({
+          id: "custom_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          label: `🎵 ${cleanTitle}`,
+          hint: "Sonido cargado desde archivo de audio",
+          type: "file",
+          url: URL.createObjectURL(file)
+        });
+      });
+      updateHud();
+    });
+
+    document.getElementById("startMatchBtn").addEventListener("click", async () => {
+      if (!roomCode) return;
+      const resetPlayers = {};
+      Object.entries(roomState.players || {}).forEach(([id, p]) => {
+        resetPlayers[id] = { ...p, score: 0 };
+      });
+      await update(ref(db, `rooms/${roomCode}/players`), resetPlayers);
+      await startOrAdvanceRound(1);
+    });
+
+    document.getElementById("playTargetBtn").addEventListener("click", () => triggerSound(getCurrentSound()));
+    document.getElementById("recordBtn").addEventListener("click", startRecording);
+    document.getElementById("stopRecordBtn").addEventListener("click", stopRecording);
+
+    document.getElementById("goVoteBtn").addEventListener("click", () => {
+      document.getElementById("votePanel").scrollIntoView({ behavior: "smooth" });
+    });
+
+    document.getElementById("nextRoundBtn").addEventListener("click", finishRoundAndAdvance);
+
+    document.getElementById("playAgainBtn").addEventListener("click", async () => {
+      if (!roomCode) return;
+      const resetPlayers = {};
+      Object.entries(roomState.players || {}).forEach(([id, p]) => {
+        resetPlayers[id] = { ...p, score: 0 };
+      });
+      await update(ref(db, `rooms/${roomCode}/players`), resetPlayers);
+      await startOrAdvanceRound(1);
+    });
+
+    updateHud();
+  </script>
 </body>
 </html>
