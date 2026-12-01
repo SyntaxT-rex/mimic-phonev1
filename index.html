@@ -1087,14 +1087,18 @@
       }
     }
 
-    let meId = "p_" + Math.random().toString(36).slice(2, 7);
+    const meId = "p_" + Math.random().toString(36).slice(2, 7);
     let roomCode = "";
     let unsubscribeRoom = null;
     let lastSyncedRound = 0;
-    let localBlobsByPlayer = {}; // { [playerId]: objectUrl }
+
+    let myLocalBlob = null;
+    let myLocalAudioUrl = null;
+    let hasPendingLocalAudio = false;
 
     let roomState = {
       phase: "lobby",
+      stage: "record", // "record" | "vote"
       round: 1,
       currentSoundId: null,
       players: {},
@@ -1104,6 +1108,39 @@
     const lobbyScreen = document.getElementById("lobbyScreen");
     const roundScreen = document.getElementById("roundScreen");
     const endScreen = document.getElementById("endScreen");
+    const votePanel = document.getElementById("votePanel");
+    const recordBtn = document.getElementById("recordBtn");
+    const stopRecordBtn = document.getElementById("stopRecordBtn");
+    const goVoteBtn = document.getElementById("goVoteBtn");
+    const nextRoundBtn = document.getElementById("nextRoundBtn");
+    const previewAudio = document.getElementById("myPreviewAudio");
+
+    // Botón para enviar la grabación local cuando está lista
+    const sendLocalBtn = document.createElement("button");
+    sendLocalBtn.id = "sendLocalBtn";
+    sendLocalBtn.type = "button";
+    sendLocalBtn.className = "btn btn-lime";
+    sendLocalBtn.textContent = "✔ Enviar grabación";
+    sendLocalBtn.style.display = "none";
+    recordBtn.parentElement.insertBefore(sendLocalBtn, goVoteBtn);
+
+    // Botón visible solo para quien grabó: descarga el clip y acto seguido borra su grabación local
+    const downloadAndClearMineBtn = document.createElement("button");
+    downloadAndClearMineBtn.id = "downloadAndClearMineBtn";
+    downloadAndClearMineBtn.type = "button";
+    downloadAndClearMineBtn.className = "btn btn-cyan";
+    downloadAndClearMineBtn.textContent = "⬇️ Descargar y eliminar mi grabación";
+    downloadAndClearMineBtn.style.display = "none";
+    recordBtn.parentElement.insertBefore(downloadAndClearMineBtn, goVoteBtn);
+
+    // Botón para eliminar archivos de partida (limpia audios cargados y entregas de la sala)
+    const clearMatchFilesBtn = document.createElement("button");
+    clearMatchFilesBtn.id = "clearMatchFilesBtn";
+    clearMatchFilesBtn.type = "button";
+    clearMatchFilesBtn.className = "btn btn-ghost";
+    clearMatchFilesBtn.textContent = "🗑️ Eliminar archivos de partida";
+    clearMatchFilesBtn.style.display = "none";
+    nextRoundBtn.parentElement.prepend(clearMatchFilesBtn);
 
     function showScreen(el) {
       [lobbyScreen, roundScreen, endScreen].forEach(s => s.classList.remove("active"));
@@ -1120,6 +1157,13 @@
 
     function getCurrentSound() {
       return SOUND_BANK.find(s => s.id === roomState.currentSoundId) || SOUND_BANK[0];
+    }
+
+    function getExtensionFromMime(mimeType = "") {
+      if (mimeType.includes("mp4") || mimeType.includes("m4a") || mimeType.includes("aac")) return "mp4";
+      if (mimeType.includes("ogg")) return "ogg";
+      if (mimeType.includes("wav")) return "wav";
+      return "webm";
     }
 
     function updateHud() {
@@ -1143,45 +1187,78 @@
       updateHud();
     }
 
+    function updateRoundStageUI() {
+      const isRecordStage = roomState.stage !== "vote";
+      const subsCount = getSubmissionsArray().length;
+      const playersCount = Math.max(1, getPlayersArray().length);
+      const hasMyLocalClip = Boolean(myLocalBlob && myLocalAudioUrl);
+
+      recordBtn.style.display = isRecordStage ? "inline-flex" : "none";
+      stopRecordBtn.style.display = isRecordStage ? "inline-flex" : "none";
+      sendLocalBtn.style.display = (isRecordStage && hasPendingLocalAudio) ? "inline-flex" : "none";
+      downloadAndClearMineBtn.style.display = hasMyLocalClip ? "inline-flex" : "none";
+      goVoteBtn.style.display = isRecordStage ? "inline-flex" : "none";
+      goVoteBtn.disabled = subsCount < 1;
+
+      votePanel.style.display = isRecordStage ? "none" : "block";
+      nextRoundBtn.style.display = isRecordStage ? "none" : "inline-flex";
+      clearMatchFilesBtn.style.display = "inline-flex";
+
+      if (isRecordStage) {
+        document.getElementById("recStatusText").textContent =
+          hasPendingLocalAudio
+            ? `Grabación lista en tu dispositivo (${subsCount}/${playersCount} enviadas).`
+            : `Etapa de grabación · ${subsCount}/${playersCount} enviaron (máx. 5 seg).`;
+      }
+    }
+
     function renderSubmissions() {
       const grid = document.getElementById("submissionsGrid");
       grid.innerHTML = "";
       const subs = getSubmissionsArray();
 
       if (!subs.length) {
-        grid.innerHTML = `<div class="sub-card">Todavía no hay imitaciones registradas en esta ronda. ¡Grabá la tuya arriba!</div>`;
+        grid.innerHTML = `<div class="sub-card">Nadie envió grabación en esta ronda todavía.</div>`;
         return;
       }
 
       subs.forEach(sub => {
+        const isMe = sub.playerId === meId;
         const votesMap = sub.votesGivenBy || {};
         const myVote = votesMap[meId] || 0;
         const totalVotes = Object.values(votesMap).reduce((a, b) => a + Number(b || 0), 0);
-        const playableUrl = localBlobsByPlayer[sub.playerId] || sub.audioUrl || "";
 
         const card = document.createElement("div");
         card.className = "sub-card";
+
+        const localPlayerHtml = (isMe && myLocalAudioUrl)
+          ? `<audio controls src="${myLocalAudioUrl}" style="width:100%; height:36px;"></audio>
+             <div style="font-size:0.78rem; color:var(--muted);">Solo vos podés escuchar tu grabación.</div>`
+          : `<div style="font-size:0.84rem; font-weight:700; color:var(--muted);">Grabación · ${sub.playerName}</div>`;
+
+        const voteControlsHtml = isMe
+          ? `<div style="font-size:0.8rem; font-weight:700; color:var(--muted);">No podés votar tu propia grabación.</div>`
+          : `<div class="vote-row" style="align-items:center;">
+               ${[1, 2, 3, 4, 5].map(pts => `
+                 <button type="button" class="vote-btn ${myVote === pts ? "selected" : ""}" data-sub="${sub.playerId}" data-pts="${pts}">
+                   ${pts}
+                 </button>
+               `).join("")}
+               <span style="font-size:1.15rem; line-height:1;" aria-hidden="true">⭐</span>
+             </div>`;
+
         card.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>${sub.playerName}</strong>
+            <strong>Grabación · ${sub.playerName}</strong>
             <span class="score-badge">${totalVotes} pts</span>
           </div>
-          ${playableUrl
-            ? `<audio controls src="${playableUrl}" style="width:100%; height:36px;"></audio>`
-            : `<div style="font-size:0.8rem; color:var(--muted);">Imitación enviada (reproducible en el dispositivo que grabó si no hay URL compartida).</div>`
-          }
-          <div class="vote-row">
-            ${[1, 2, 3].map(pts => `
-              <button type="button" class="vote-btn ${myVote === pts ? "selected" : ""}" data-sub="${sub.playerId}" data-pts="${pts}">
-                ${pts} pt${pts > 1 ? "s" : ""}
-              </button>
-            `).join("")}
-          </div>
+          ${localPlayerHtml}
+          ${voteControlsHtml}
         `;
 
         card.querySelectorAll(".vote-btn").forEach(btn => {
           btn.addEventListener("click", async () => {
-            if (!roomCode) return;
+            if (!roomCode || isMe) return;
             const pts = Number(btn.dataset.pts);
             await set(ref(db, `rooms/${roomCode}/submissions/${sub.playerId}/votesGivenBy/${meId}`), pts);
           });
@@ -1208,9 +1285,67 @@
       });
     }
 
+    function clearLocalAudioPreview() {
+      if (myLocalAudioUrl && myLocalAudioUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(myLocalAudioUrl);
+      }
+      myLocalBlob = null;
+      myLocalAudioUrl = null;
+      hasPendingLocalAudio = false;
+      previewAudio.pause();
+      previewAudio.removeAttribute("src");
+      previewAudio.style.display = "none";
+      document.getElementById("recProgressBar").style.width = "0%";
+    }
+
+    async function downloadAndClearMyRecording() {
+      if (!myLocalBlob || !myLocalAudioUrl) return;
+
+      const ext = getExtensionFromMime(myLocalBlob.type);
+      const safeName = (roomState.players?.[meId]?.name || "imitacion")
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]+/g, "_");
+
+      const link = document.createElement("a");
+      link.href = myLocalAudioUrl;
+      link.download = `mimic-phone-${safeName}-ronda-${roomState.round || 1}.${ext}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      clearLocalAudioPreview();
+      if (roomCode) {
+        await remove(ref(db, `rooms/${roomCode}/submissions/${meId}`)).catch(() => {});
+      }
+      updateRoundStageUI();
+      renderSubmissions();
+      document.getElementById("recStatusText").textContent = "Grabación descargada y eliminada de tu dispositivo.";
+    }
+
+    async function clearMatchFiles() {
+      clearLocalAudioPreview();
+
+      for (let i = SOUND_BANK.length - 1; i >= 0; i--) {
+        if (SOUND_BANK[i].type === "file" && SOUND_BANK[i].url?.startsWith("blob:")) {
+          URL.revokeObjectURL(SOUND_BANK[i].url);
+          SOUND_BANK.splice(i, 1);
+        }
+      }
+
+      if (roomCode) {
+        await remove(ref(db, `rooms/${roomCode}/submissions`)).catch(() => {});
+      }
+
+      updateHud();
+      renderSubmissions();
+      updateRoundStageUI();
+      document.getElementById("recStatusText").textContent = "Archivos de la partida eliminados.";
+    }
+
     function syncFromFirebase(data) {
       roomState = {
         phase: data?.phase || "lobby",
+        stage: data?.stage || "record",
         round: Number(data?.round || 1),
         currentSoundId: data?.currentSoundId || null,
         players: data?.players || {},
@@ -1221,6 +1356,7 @@
 
       if (roomState.phase === "lobby") {
         lastSyncedRound = 0;
+        clearLocalAudioPreview();
         showScreen(lobbyScreen);
       } else if (roomState.phase === "round") {
         const soundObj = getCurrentSound();
@@ -1229,12 +1365,11 @@
 
         if (lastSyncedRound !== roomState.round) {
           lastSyncedRound = roomState.round;
-          document.getElementById("recStatusText").textContent = "Listo para grabar (hasta 5 seg)";
-          document.getElementById("recProgressBar").style.width = "0%";
-          document.getElementById("myPreviewAudio").style.display = "none";
+          clearLocalAudioPreview();
           setTimeout(() => triggerSound(soundObj), 250);
         }
 
+        updateRoundStageUI();
         renderSubmissions();
         showScreen(roundScreen);
       } else if (roomState.phase === "ended") {
@@ -1289,6 +1424,7 @@
       if (!roomState.phase) {
         await update(ref(db, `rooms/${targetCode}`), {
           phase: "lobby",
+          stage: "record",
           round: 1
         });
       }
@@ -1307,6 +1443,7 @@
       const soundId = pickRandomSoundId();
       await update(ref(db, `rooms/${roomCode}`), {
         phase: "round",
+        stage: "record",
         round: nextRoundNum,
         currentSoundId: soundId,
         submissions: null
@@ -1335,41 +1472,13 @@
       } else {
         await update(ref(db, `rooms/${roomCode}`), {
           phase: "ended",
+          stage: "record",
           submissions: null
         });
       }
     }
 
-    async function clearMatchFiles() {
-      Object.values(localBlobsByPlayer).forEach(url => {
-        if (url && url.startsWith("blob:")) URL.revokeObjectURL(url);
-      });
-      localBlobsByPlayer = {};
-
-      for (let i = SOUND_BANK.length - 1; i >= 0; i--) {
-        if (SOUND_BANK[i].type === "file" && SOUND_BANK[i].url?.startsWith("blob:")) {
-          URL.revokeObjectURL(SOUND_BANK[i].url);
-          SOUND_BANK.splice(i, 1);
-        }
-      }
-
-      const preview = document.getElementById("myPreviewAudio");
-      if (preview) {
-        preview.pause();
-        preview.removeAttribute("src");
-        preview.style.display = "none";
-      }
-
-      if (roomCode) {
-        await remove(ref(db, `rooms/${roomCode}/submissions`));
-      }
-
-      updateHud();
-      renderSubmissions();
-      document.getElementById("recStatusText").textContent = "Archivos de la partida eliminados.";
-    }
-
-    // Grabación con MediaRecorder (hasta 5 segundos)
+    // Grabación local con MediaRecorder (hasta 5 segundos)
     let mediaRecorder = null;
     let recChunks = [];
     let recTimer = null;
@@ -1389,36 +1498,26 @@
           if (e.data.size > 0) recChunks.push(e.data);
         };
 
-        mediaRecorder.onstop = async () => {
+        mediaRecorder.onstop = () => {
           stream.getTracks().forEach(t => t.stop());
           const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || "audio/webm" });
-          const url = URL.createObjectURL(blob);
 
-          if (localBlobsByPlayer[meId] && localBlobsByPlayer[meId].startsWith("blob:")) {
-            URL.revokeObjectURL(localBlobsByPlayer[meId]);
+          if (myLocalAudioUrl && myLocalAudioUrl.startsWith("blob:")) {
+            URL.revokeObjectURL(myLocalAudioUrl);
           }
-          localBlobsByPlayer[meId] = url;
+          myLocalBlob = blob;
+          myLocalAudioUrl = URL.createObjectURL(blob);
+          hasPendingLocalAudio = true;
 
-          const preview = document.getElementById("myPreviewAudio");
-          preview.src = url;
-          preview.style.display = "inline-block";
-          document.getElementById("recStatusText").textContent = "¡Imitación grabada!";
-
-          const mePlayer = roomState.players?.[meId];
-          const existingVotes = roomState.submissions?.[meId]?.votesGivenBy || {};
-          if (roomCode && mePlayer) {
-            await set(ref(db, `rooms/${roomCode}/submissions/${meId}`), {
-              playerId: meId,
-              playerName: mePlayer.name,
-              votesGivenBy: existingVotes
-            });
-          }
+          previewAudio.src = myLocalAudioUrl;
+          previewAudio.style.display = "inline-block";
+          updateRoundStageUI();
         };
 
         const startedAt = Date.now();
         mediaRecorder.start();
-        document.getElementById("recordBtn").disabled = true;
-        document.getElementById("stopRecordBtn").disabled = false;
+        recordBtn.disabled = true;
+        stopRecordBtn.disabled = false;
         document.getElementById("recStatusText").textContent = "Grabando (máx. 5 seg)...";
 
         recInterval = setInterval(() => {
@@ -1436,28 +1535,29 @@
     function stopRecording() {
       clearTimeout(recTimer);
       clearInterval(recInterval);
-      document.getElementById("recordBtn").disabled = false;
-      document.getElementById("stopRecordBtn").disabled = true;
+      recordBtn.disabled = false;
+      stopRecordBtn.disabled = true;
       document.getElementById("recProgressBar").style.width = "100%";
       if (mediaRecorder && mediaRecorder.state !== "inactive") {
         mediaRecorder.stop();
       }
     }
 
-    // Inyectar botón "Eliminar archivos de partida" si todavía no existe en el HTML
-    if (!document.getElementById("clearFilesBtn")) {
-      const clearBtn = document.createElement("button");
-      clearBtn.id = "clearFilesBtn";
-      clearBtn.type = "button";
-      clearBtn.className = "btn btn-ghost";
-      clearBtn.textContent = "🗑️ Eliminar archivos de partida";
-      clearBtn.addEventListener("click", clearMatchFiles);
-      const nextBtn = document.getElementById("nextRoundBtn");
-      if (nextBtn && nextBtn.parentElement) {
-        nextBtn.parentElement.prepend(clearBtn);
-      }
-    }
+    sendLocalBtn.addEventListener("click", async () => {
+      const mePlayer = roomState.players?.[meId];
+      if (!roomCode || !mePlayer || !hasPendingLocalAudio) return;
+      const existingVotes = roomState.submissions?.[meId]?.votesGivenBy || {};
+      await set(ref(db, `rooms/${roomCode}/submissions/${meId}`), {
+        playerId: meId,
+        playerName: mePlayer.name,
+        votesGivenBy: existingVotes
+      });
+      hasPendingLocalAudio = false;
+      updateRoundStageUI();
+    });
 
+    downloadAndClearMineBtn.addEventListener("click", downloadAndClearMyRecording);
+    clearMatchFilesBtn.addEventListener("click", clearMatchFiles);
     document.getElementById("joinCreateBtn").addEventListener("click", joinOrCreateRoom);
 
     document.getElementById("customAudioInput").addEventListener("change", (e) => {
@@ -1486,14 +1586,16 @@
     });
 
     document.getElementById("playTargetBtn").addEventListener("click", () => triggerSound(getCurrentSound()));
-    document.getElementById("recordBtn").addEventListener("click", startRecording);
-    document.getElementById("stopRecordBtn").addEventListener("click", stopRecording);
+    recordBtn.addEventListener("click", startRecording);
+    stopRecordBtn.addEventListener("click", stopRecording);
 
-    document.getElementById("goVoteBtn").addEventListener("click", () => {
-      document.getElementById("votePanel").scrollIntoView({ behavior: "smooth" });
+    goVoteBtn.addEventListener("click", async () => {
+      if (!roomCode) return;
+      await update(ref(db, `rooms/${roomCode}`), { stage: "vote" });
+      votePanel.scrollIntoView({ behavior: "smooth" });
     });
 
-    document.getElementById("nextRoundBtn").addEventListener("click", finishRoundAndAdvance);
+    nextRoundBtn.addEventListener("click", finishRoundAndAdvance);
 
     document.getElementById("playAgainBtn").addEventListener("click", async () => {
       if (!roomCode) return;
