@@ -3,56 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mimic Phone — MVP</title>
+  <title>Mimic Phone</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
-#trexIntroOverlay {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      background: rgba(22, 18, 41, 0.72);
-      backdrop-filter: blur(4px);
-      transition: opacity 0.45s ease;
-    }
-
-    #trexIntroOverlay.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    #trexCanvas {
-      width: min(320px, 78vw);
-      height: auto;
-      image-rendering: pixelated;
-      filter: drop-shadow(0 10px 0 rgba(0, 0, 0, 0.45));
-      animation: trexBiteSnap 1.4s ease-in-out infinite;
-    }
-
-    @keyframes trexBiteSnap {
-      0%, 100% { transform: scale(1) rotate(0deg); }
-      35% { transform: scale(1.06) rotate(-1.5deg); }
-      55% { transform: scale(0.95) rotate(1.5deg); }
-      75% { transform: scale(1.03) rotate(0deg); }
-    }
-
-    .intro-badge {
-      background: var(--yellow);
-      color: var(--ink);
-      border: 2.5px solid var(--ink);
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-family: 'Fredoka', sans-serif;
-      font-weight: 700;
-      font-size: 0.95rem;
-      box-shadow: var(--shadow-pop);
-    }
     :root {
       --bg-violet: #1B1438;
       --bg-violet-2: #281B52;
@@ -205,7 +160,7 @@
       margin-bottom: 6px;
     }
 
-    input[type="text"] {
+    input[type="text"], select {
       width: 100%;
       padding: 12px 14px;
       border-radius: 14px;
@@ -247,7 +202,14 @@
       opacity: 0.45;
       cursor: not-allowed;
     }
-@keyframes slowHeartbeat {
+
+    .btn-coral { background: var(--coral); color: #fff; }
+    .btn-yellow { background: var(--yellow); color: var(--ink); }
+    .btn-cyan { background: var(--cyan); color: var(--ink); }
+    .btn-lime { background: var(--lime); color: var(--ink); }
+    .btn-ghost { background: #fff; color: var(--ink); }
+
+    @keyframes slowHeartbeat {
       0%, 100% { transform: scale(1); }
       50% { transform: scale(1.035); }
     }
@@ -255,12 +217,6 @@
     .btn-heartbeat {
       animation: slowHeartbeat 1.8s ease-in-out infinite;
     }
-
-    .btn-coral { background: var(--coral); color: #fff; }
-    .btn-yellow { background: var(--yellow); color: var(--ink); }
-    .btn-cyan { background: var(--cyan); color: var(--ink); }
-    .btn-lime { background: var(--lime); color: var(--ink); }
-    .btn-ghost { background: #fff; color: var(--ink); }
 
     .players-list {
       display: grid;
@@ -351,6 +307,7 @@
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
+      align-items: center;
     }
 
     .vote-btn {
@@ -387,6 +344,52 @@
       justify-content: space-between;
       gap: 10px;
     }
+
+    #trexIntroOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: rgba(22, 18, 41, 0.68);
+      backdrop-filter: blur(4px);
+      transition: opacity 0.45s ease;
+    }
+
+    #trexIntroOverlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #trexCanvas {
+      width: min(320px, 78vw);
+      height: auto;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 10px 0 rgba(0, 0, 0, 0.45));
+      animation: trexBiteSnap 1.3s ease-in-out infinite;
+    }
+
+    @keyframes trexBiteSnap {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      35% { transform: scale(1.06) rotate(-1.5deg); }
+      55% { transform: scale(0.95) rotate(1.5deg); }
+      75% { transform: scale(1.03) rotate(0deg); }
+    }
+
+    .intro-badge {
+      background: var(--yellow);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      font-size: 0.95rem;
+      box-shadow: var(--shadow-pop);
+    }
   </style>
 </head>
 <body>
@@ -394,20 +397,19 @@
     <header class="topbar">
       <div class="brand">
         <span>Mimic Phone</span>
-        <span class="brand-tag">5 Rondas · Hasta 10</span>
+        <span class="brand-tag">3–10 Rondas · Hasta 15</span>
       </div>
       <div class="hud-pills">
         <span id="hudRoom" class="pill">Sala: ---</span>
-        <span id="hudPlayers" class="pill">0 / 10 jugadores</span>
+        <span id="hudPlayers" class="pill">0 / 15 jugadores</span>
         <span id="hudRound" class="pill round">Ronda 1 / 5</span>
       </div>
     </header>
 
-    <!-- LOBBY -->
     <section id="lobbyScreen" class="screen active">
       <div class="panel">
         <h1 class="hero-title">¡Imitá el sonido y ganá la ronda!</h1>
-        <p class="hero-sub">Hasta <strong>10 jugadores</strong>, <strong>5 rondas</strong>, sonidos reconocibles para todas las edades (10 a 40 años), grabación corta con micrófono y votación grupal.</p>
+        <p class="hero-sub">Hasta <strong>15 jugadores</strong>, de <strong>3 a 10 rondas</strong>, categorías seleccionables al crear sala, grabación de hasta <strong>5 segundos</strong> y votación del 1 al 5.</p>
 
         <div class="grid-2">
           <div>
@@ -416,20 +418,81 @@
           </div>
           <div>
             <label for="roomCodeInput">Código de sala</label>
-            <input id="roomCodeInput" type="text" maxlength="8" placeholder="Ej: MATE10 (o dejá vacío para crear)" />
+            <input id="roomCodeInput" type="text" maxlength="10" placeholder="Ej: MATE15" />
           </div>
         </div>
 
-        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:16px;">
-          <button id="joinCreateBtn" class="btn btn-coral">Crear / Entrar a la sala</button>
-          <button id="addBotBtn" class="btn btn-cyan">+ Agregar jugador de prueba</button>
-          <button id="startMatchBtn" class="btn btn-lime" disabled>Arrancar 5 rondas</button>
+        <div id="modeContainer" style="margin-top:14px;">
+          <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <button id="chooseCreateBtn" type="button" class="btn btn-coral">➕ Crear sala</button>
+            <button id="chooseJoinBtn" type="button" class="btn btn-cyan">🚪 Entrar a sala</button>
+          </div>
+
+          <div id="createOptionsBox" style="display:none; background:#F4EEFF; border:2.5px solid var(--ink); border-radius:18px; padding:14px; margin-bottom:12px;">
+            <div class="grid-2" style="margin-top:0;">
+              <div>
+                <label for="roundsSelect">Cantidad de rondas (3 a 10)</label>
+                <select id="roundsSelect">
+                  <option value="3">3 rondas</option>
+                  <option value="4">4 rondas</option>
+                  <option value="5" selected>5 rondas</option>
+                  <option value="6">6 rondas</option>
+                  <option value="7">7 rondas</option>
+                  <option value="8">8 rondas</option>
+                  <option value="9">9 rondas</option>
+                  <option value="10">10 rondas</option>
+                </select>
+              </div>
+              <div>
+                <label>Categorías de sonidos (solo creador)</label>
+                <div id="categoriesChecklist" style="display:flex; flex-wrap:wrap; gap:8px;">
+                  <label style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:2px solid var(--ink); border-radius:10px; padding:6px 10px; margin:0; text-transform:none; cursor:pointer;">
+                    <input type="checkbox" class="cat-checkbox" value="Default" checked />
+                    <span>Default</span>
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:2px solid var(--ink); border-radius:10px; padding:6px 10px; margin:0; text-transform:none; cursor:pointer;">
+                    <input type="checkbox" class="cat-checkbox" value="Anime" />
+                    <span>Anime</span>
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:2px solid var(--ink); border-radius:10px; padding:6px 10px; margin:0; text-transform:none; cursor:pointer;">
+                    <input type="checkbox" class="cat-checkbox" value="Memes" />
+                    <span>Memes</span>
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:2px solid var(--ink); border-radius:10px; padding:6px 10px; margin:0; text-transform:none; cursor:pointer;">
+                    <input type="checkbox" class="cat-checkbox" value="Comandante" />
+                    <span>Comandante</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;">
+              <label for="sharedSoundUrlInput">Sonido público compartido para todos (URL MP3/WAV/OGG)</label>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <select id="sharedSoundCat" style="max-width:160px;">
+                  <option value="Default">Default</option>
+                  <option value="Anime">Anime</option>
+                  <option value="Memes">Memes</option>
+                  <option value="Comandante">Comandante</option>
+                </select>
+                <input id="sharedSoundLabel" type="text" placeholder="Nombre del sonido" style="flex:1; min-width:150px;" />
+                <input id="sharedSoundUrlInput" type="text" placeholder="https://.../audio/Memes/clip.mp3" style="flex:2; min-width:200px;" />
+                <button id="addSharedSoundBtn" type="button" class="btn btn-yellow">Sumar a sala</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            <button id="confirmModeBtn" type="button" class="btn btn-coral" style="display:none;">Confirmar</button>
+            <button id="deleteRoomBtn" type="button" class="btn btn-ghost">🧹 Borrar datos de esta sala</button>
+            <button id="startMatchBtn" type="button" class="btn btn-lime" disabled>Empezar a jugar!</button>
+          </div>
         </div>
 
         <div class="audio-upload-row">
           <div>
-            <div style="font-weight:800; font-size:0.88rem;">🔊 Cargar sonidos propios (MP3 / WAV / OGG)</div>
-            <div style="font-size:0.8rem; color:var(--muted);">Se suman a los sonidos incorporados. (En distintos dispositivos, alojalos en una URL pública con CORS para que todos oigan los mismos archivos).</div>
+            <div style="font-weight:800; font-size:0.88rem;">🔊 Cargar sonidos locales (MP3 / WAV / OGG)</div>
+            <div style="font-size:0.8rem; color:var(--muted);">Se suman a la categoría elegida en este dispositivo; para que suenen en todos los celulares, usá URLs públicas arriba.</div>
           </div>
           <input id="customAudioInput" type="file" accept="audio/*" multiple />
         </div>
@@ -438,14 +501,13 @@
       <div class="panel">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
           <h2 style="font-family:'Fredoka', sans-serif; font-size:1.25rem;">Jugadores en la sala</h2>
-          <span id="soundPoolCount" class="score-badge">8 sonidos listos</span>
+          <span id="soundPoolCount" class="score-badge">8 sonidos activos</span>
         </div>
         <div id="lobbyPlayersList" class="players-list"></div>
-        <p id="lobbyFeedback" class="status-note" style="margin-top:12px;">Ingresá tu apodo para entrar a una sala (máximo 10 jugadores).</p>
+        <p id="lobbyFeedback" class="status-note" style="margin-top:12px;">Ingresá tu apodo y elegí Crear sala o Entrar a sala.</p>
       </div>
     </section>
 
-    <!-- RONDA -->
     <section id="roundScreen" class="screen">
       <div class="panel">
         <div class="sound-box">
@@ -454,516 +516,50 @@
             <div id="roundSoundTitle" class="sound-name">---</div>
             <div id="roundSoundHint" class="sound-hint">Escuchalo bien e imitalo con toda la actitud.</div>
           </div>
-          <button id="playTargetBtn" class="btn btn-yellow">🔊 Reproducir sonido</button>
+          <button id="playTargetBtn" type="button" class="btn btn-yellow">🔊 Reproducir sonido</button>
         </div>
 
         <div style="margin-top:18px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <span style="font-weight:800; font-size:0.9rem;">🎙️ Tu imitación (máx. 4 seg)</span>
+            <span style="font-weight:800; font-size:0.9rem;">🎙️ Tu imitación (máx. 5 seg)</span>
             <span id="recStatusText" style="font-size:0.82rem; font-weight:800; color:var(--muted);">Listo para grabar</span>
           </div>
           <div class="rec-bar-wrap">
             <div id="recProgressBar" class="rec-bar"></div>
           </div>
-          <div style="display:flex; flex-wrap:wrap; gap:10px;">
-            <button id="recordBtn" class="btn btn-coral">● Grabar imitación</button>
-            <button id="stopRecordBtn" class="btn btn-ghost" disabled>■ Detener</button>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            <button id="recordBtn" type="button" class="btn btn-coral">● Grabar imitación</button>
+            <button id="stopRecordBtn" type="button" class="btn btn-ghost" disabled>■ Detener</button>
             <audio id="myPreviewAudio" controls style="height:44px; display:none;"></audio>
-            <button id="goVoteBtn" class="btn btn-cyan" style="margin-left:auto;">Ir a votación →</button>
+            <button id="goVoteBtn" type="button" class="btn btn-cyan" style="margin-left:auto;">Ir a votación →</button>
           </div>
         </div>
       </div>
 
       <div class="panel" id="votePanel">
         <h2 style="font-family:'Fredoka', sans-serif; font-size:1.25rem;">Votá las imitaciones de la ronda</h2>
-        <p style="font-size:0.86rem; color:var(--muted); margin-top:4px;">Reproducí cada grabación y elegí cuántos puntos le das (1 a 3 pts).</p>
+        <p style="font-size:0.86rem; color:var(--muted); margin-top:4px;">Elegí de 1 a 5 ⭐ para las demás imitaciones (no podés votarte a vos mismo).</p>
         <div id="submissionsGrid" class="submissions-grid"></div>
-        <div style="margin-top:16px; display:flex; justify-content:flex-end;">
-          <button id="nextRoundBtn" class="btn btn-lime">Cerrar votación y siguiente ronda →</button>
+        <div style="margin-top:16px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px;">
+          <button id="nextRoundBtn" type="button" class="btn btn-lime">Cerrar votación</button>
         </div>
       </div>
     </section>
 
-    <!-- PODIO FINAL -->
     <section id="endScreen" class="screen">
       <div class="panel" style="text-align:center;">
         <div style="font-size:3rem;">🏆</div>
-        <h2 class="hero-title">¡Fin de las 5 rondas!</h2>
+        <h2 class="hero-title">🏆 Ranking de imitadores</h2>
         <p id="winnerBanner" class="hero-sub" style="font-weight:700; margin-bottom:14px;"></p>
         <div id="finalScoresList" class="players-list" style="margin-bottom:18px;"></div>
-        <button id="playAgainBtn" class="btn btn-coral">Jugar otra partida de 5 rondas</button>
+        <button id="playAgainBtn" type="button" class="btn btn-coral">Jugar otra partida</button>
       </div>
     </section>
   </div>
 
-  <script>
-    const MAX_PLAYERS = 10;
-    const TOTAL_ROUNDS = 5;
-    const MAX_RECORD_MS = 4000;
-
-    // Banco inicial de sonidos reconocibles (10 a 40 años) mediante Web Audio API
-    const SOUND_BANK = [
-      { id: "alarm", label: "⏰ Alarma de despertador", hint: "Pi-pi-pi insistente de lunes a la mañana", type: "synth", fn: playAlarm },
-      { id: "laser", label: "🔫 Láser retro / arcade", hint: "Piu-piu clásico de maquinitas", type: "synth", fn: playLaser },
-      { id: "siren", label: "🚨 Sirena de patrulla", hint: "Uiu-uiu ascendente y descendente", type: "synth", fn: playSiren },
-      { id: "ding", label: "🔔 Campana de recepción / ascensor", hint: "Ding! claro y agudo", type: "synth", fn: playDing },
-      { id: "boing", label: "🌀 Resorte / Boing cómico", hint: "Boi-oi-oing elástico", type: "synth", fn: playBoing },
-      { id: "horn", label: "📯 Bocina de barco / camión", hint: "Boooo grave y potente", type: "synth", fn: playHorn },
-      { id: "powerup", label: "⭐ Power-up de videojuego", hint: "Escalera rápida hacia arriba", type: "synth", fn: playPowerUp },
-      { id: "trombone", label: "🎺 Trombón de chasco", hint: "Wah-wah-wah-waaaah", type: "synth", fn: playSadTrombone }
-    ];
-
-    let audioCtx = null;
-    function getAudioCtx() {
-      if (!audioCtx) {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new Ctx();
-      }
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      return audioCtx;
-    }
-
-    function playAlarm() {
-      const ctx = getAudioCtx();
-      for (let i = 0; i < 4; i++) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "square";
-        osc.frequency.setValueAtTime(920, ctx.currentTime + i * 0.22);
-        gain.gain.setValueAtTime(0.12, ctx.currentTime + i * 0.22);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.22 + 0.16);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(ctx.currentTime + i * 0.22);
-        osc.stop(ctx.currentTime + i * 0.22 + 0.17);
-      }
-    }
-
-    function playLaser() {
-      const ctx = getAudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(1200, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + 0.28);
-      gain.gain.setValueAtTime(0.15, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.29);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.3);
-    }
-
-    function playSiren() {
-      const ctx = getAudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(520, ctx.currentTime);
-      osc.frequency.linearRampToValueAtTime(880, ctx.currentTime + 0.4);
-      osc.frequency.linearRampToValueAtTime(520, ctx.currentTime + 0.8);
-      gain.gain.setValueAtTime(0.16, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.85);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.86);
-    }
-
-    function playDing() {
-      const ctx = getAudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(1320, ctx.currentTime);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.72);
-    }
-
-    function playBoing() {
-      const ctx = getAudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(170, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(640, ctx.currentTime + 0.22);
-      osc.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + 0.45);
-      osc.frequency.exponentialRampToValueAtTime(520, ctx.currentTime + 0.7);
-      gain.gain.setValueAtTime(0.18, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.75);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.76);
-    }
-
-    function playHorn() {
-      const ctx = getAudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(115, ctx.currentTime);
-      gain.gain.setValueAtTime(0.16, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.75);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.76);
-    }
-
-    function playPowerUp() {
-      const ctx = getAudioCtx();
-      const notes = [330, 392, 523, 659, 784];
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "square";
-        osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.08);
-        gain.gain.setValueAtTime(0.1, ctx.currentTime + idx * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.08 + 0.12);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(ctx.currentTime + idx * 0.08);
-        osc.stop(ctx.currentTime + idx * 0.08 + 0.13);
-      });
-    }
-
-    function playSadTrombone() {
-      const ctx = getAudioCtx();
-      const steps = [
-        { f: 311, t: 0, d: 0.25 },
-        { f: 293, t: 0.28, d: 0.25 },
-        { f: 277, t: 0.56, d: 0.25 },
-        { f: 261, t: 0.84, d: 0.55 }
-      ];
-      steps.forEach(s => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(s.f, ctx.currentTime + s.t);
-        gain.gain.setValueAtTime(0.12, ctx.currentTime + s.t);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + s.t + s.d);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(ctx.currentTime + s.t);
-        osc.stop(ctx.currentTime + s.t + s.d + 0.02);
-      });
-    }
-
-    let currentAudioEl = null;
-    function triggerSound(soundObj) {
-      if (!soundObj) return;
-      if (currentAudioEl) {
-        currentAudioEl.pause();
-        currentAudioEl = null;
-      }
-      if (soundObj.type === "file" && soundObj.url) {
-        currentAudioEl = new Audio(soundObj.url);
-        currentAudioEl.play().catch(() => {});
-      } else if (typeof soundObj.fn === "function") {
-        soundObj.fn();
-      }
-    }
-
-    // Estado del juego
-    let state = {
-      roomCode: "",
-      meId: "p_" + Math.random().toString(36).slice(2, 7),
-      players: [], // { id, name, score }
-      round: 1,
-      currentSound: null,
-      submissions: [], // { playerId, playerName, audioUrl, votesGivenBy: { voterId: pts } }
-      usedSoundIds: []
-    };
-
-    const lobbyScreen = document.getElementById("lobbyScreen");
-    const roundScreen = document.getElementById("roundScreen");
-    const endScreen = document.getElementById("endScreen");
-
-    function showScreen(el) {
-      [lobbyScreen, roundScreen, endScreen].forEach(s => s.classList.remove("active"));
-      el.classList.add("active");
-    }
-
-    function updateHud() {
-      document.getElementById("hudRoom").textContent = "Sala: " + (state.roomCode || "---");
-      document.getElementById("hudPlayers").textContent = `${state.players.length} / ${MAX_PLAYERS} jugadores`;
-      document.getElementById("hudRound").textContent = `Ronda ${Math.min(state.round, TOTAL_ROUNDS)} / ${TOTAL_ROUNDS}`;
-      document.getElementById("soundPoolCount").textContent = `${SOUND_BANK.length} sonidos listos`;
-      document.getElementById("startMatchBtn").disabled = state.players.length < 1;
-    }
-
-    function renderLobbyPlayers() {
-      const list = document.getElementById("lobbyPlayersList");
-      list.innerHTML = "";
-      state.players.forEach(p => {
-        const div = document.createElement("div");
-        div.className = "player-card";
-        div.innerHTML = `<span>${p.name}</span><span class="score-badge">${p.score} pts</span>`;
-        list.appendChild(div);
-      });
-      updateHud();
-    }
-
-    function addPlayer(name, idOverride = null) {
-      if (state.players.length >= MAX_PLAYERS) {
-        document.getElementById("lobbyFeedback").textContent = "¡La sala ya llegó al máximo de 10 jugadores!";
-        return false;
-      }
-      const cleanName = name.trim().slice(0, 20);
-      if (!cleanName) return false;
-      const id = idOverride || ("p_" + Math.random().toString(36).slice(2, 7));
-      if (!state.players.some(p => p.id === id)) {
-        state.players.push({ id, name: cleanName, score: 0 });
-      }
-      renderLobbyPlayers();
-      return true;
-    }
-
-    function pickRandomSound() {
-      let candidates = SOUND_BANK.filter(s => !state.usedSoundIds.includes(s.id));
-      if (!candidates.length) {
-        state.usedSoundIds = [];
-        candidates = [...SOUND_BANK];
-      }
-      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-      state.usedSoundIds.push(chosen.id);
-      return chosen;
-    }
-
-    function setupRound(roundNum) {
-      state.round = roundNum;
-      state.currentSound = pickRandomSound();
-      state.submissions = [];
-
-      document.getElementById("roundSoundTitle").textContent = state.currentSound.label;
-      document.getElementById("roundSoundHint").textContent = state.currentSound.hint;
-      document.getElementById("recStatusText").textContent = "Listo para grabar";
-      document.getElementById("recProgressBar").style.width = "0%";
-      document.getElementById("myPreviewAudio").style.display = "none";
-
-      renderSubmissions();
-      updateHud();
-      showScreen(roundScreen);
-      setTimeout(() => triggerSound(state.currentSound), 250);
-    }
-
-    function renderSubmissions() {
-      const grid = document.getElementById("submissionsGrid");
-      grid.innerHTML = "";
-      if (!state.submissions.length) {
-        grid.innerHTML = `<div class="sub-card">Todavía no hay grabaciones cargadas en esta ronda. ¡Grabá tu imitación arriba!</div>`;
-        return;
-      }
-
-      state.submissions.forEach(sub => {
-        const myVote = sub.votesGivenBy[state.meId] || 0;
-        const totalVotes = Object.values(sub.votesGivenBy).reduce((a, b) => a + b, 0);
-
-        const card = document.createElement("div");
-        card.className = "sub-card";
-        card.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>${sub.playerName}</strong>
-            <span class="score-badge">${totalVotes} votos</span>
-          </div>
-          <audio controls src="${sub.audioUrl}" style="width:100%; height:36px;"></audio>
-          <div class="vote-row">
-            ${[1, 2, 3].map(pts => `
-              <button type="button" class="vote-btn ${myVote === pts ? "selected" : ""}" data-sub="${sub.playerId}" data-pts="${pts}">
-                ${pts} pt${pts > 1 ? "s" : ""}
-              </button>
-            `).join("")}
-          </div>
-        `;
-
-        card.querySelectorAll(".vote-btn").forEach(btn => {
-          btn.addEventListener("click", () => {
-            const pts = Number(btn.dataset.pts);
-            sub.votesGivenBy[state.meId] = pts;
-            renderSubmissions();
-          });
-        });
-
-        grid.appendChild(card);
-      });
-    }
-
-    function finalizeRoundScores() {
-      state.submissions.forEach(sub => {
-        const pts = Object.values(sub.votesGivenBy).reduce((a, b) => a + b, 0);
-        const targetPlayer = state.players.find(p => p.id === sub.playerId);
-        if (targetPlayer) targetPlayer.score += pts;
-      });
-    }
-
-    function showEndScreen() {
-      const sorted = [...state.players].sort((a, b) => b.score - a.score);
-      const winner = sorted[0];
-      document.getElementById("winnerBanner").textContent = winner
-        ? `Ganador/a: ${winner.name} con ${winner.score} puntos.`
-        : "¡Partida terminada!";
-
-      const list = document.getElementById("finalScoresList");
-      list.innerHTML = "";
-      sorted.forEach((p, idx) => {
-        const div = document.createElement("div");
-        div.className = "player-card";
-        div.innerHTML = `<span>#${idx + 1} ${p.name}</span><span class="score-badge">${p.score} pts</span>`;
-        list.appendChild(div);
-      });
-
-      showScreen(endScreen);
-    }
-
-    // Grabación con MediaRecorder
-    let mediaRecorder = null;
-    let recChunks = [];
-    let recTimer = null;
-    let recInterval = null;
-
-    async function startRecording() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        document.getElementById("recStatusText").textContent = "Este navegador o contexto no permite micrófono (usá HTTPS).";
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        recChunks = [];
-        mediaRecorder = new MediaRecorder(stream);
-
-        mediaRecorder.ondataavailable = (e) => {
-          if (e.data.size > 0) recChunks.push(e.data);
-        };
-
-        mediaRecorder.onstop = () => {
-          stream.getTracks().forEach(t => t.stop());
-          const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || "audio/webm" });
-          const url = URL.createObjectURL(blob);
-
-          const preview = document.getElementById("myPreviewAudio");
-          preview.src = url;
-          preview.style.display = "inline-block";
-          document.getElementById("recStatusText").textContent = "¡Grabación lista!";
-
-          const mePlayer = state.players.find(p => p.id === state.meId) || { id: state.meId, name: "Vos" };
-          const existingIdx = state.submissions.findIndex(s => s.playerId === mePlayer.id);
-          const entry = {
-            playerId: mePlayer.id,
-            playerName: mePlayer.name,
-            audioUrl: url,
-            votesGivenBy: existingIdx >= 0 ? state.submissions[existingIdx].votesGivenBy : {}
-          };
-          if (existingIdx >= 0) state.submissions[existingIdx] = entry;
-          else state.submissions.push(entry);
-          renderSubmissions();
-        };
-
-        const startedAt = Date.now();
-        mediaRecorder.start();
-        document.getElementById("recordBtn").disabled = true;
-        document.getElementById("stopRecordBtn").disabled = false;
-        document.getElementById("recStatusText").textContent = "Grabando...";
-
-        recInterval = setInterval(() => {
-          const elapsed = Date.now() - startedAt;
-          const pct = Math.min(100, (elapsed / MAX_RECORD_MS) * 100);
-          document.getElementById("recProgressBar").style.width = pct + "%";
-        }, 100);
-
-        recTimer = setTimeout(() => stopRecording(), MAX_RECORD_MS);
-      } catch (err) {
-        document.getElementById("recStatusText").textContent = "Permiso de micrófono denegado o no disponible.";
-      }
-    }
-
-    function stopRecording() {
-      clearTimeout(recTimer);
-      clearInterval(recInterval);
-      document.getElementById("recordBtn").disabled = false;
-      document.getElementById("stopRecordBtn").disabled = true;
-      document.getElementById("recProgressBar").style.width = "100%";
-      if (mediaRecorder && mediaRecorder.state !== "inactive") {
-        mediaRecorder.stop();
-      }
-    }
-
-    // Eventos UI
-    document.getElementById("joinCreateBtn").addEventListener("click", () => {
-      const nameInput = document.getElementById("playerNameInput");
-      const roomInput = document.getElementById("roomCodeInput");
-      if (!nameInput.value.trim()) {
-        document.getElementById("lobbyFeedback").textContent = "Escribí un apodo antes de entrar.";
-        return;
-      }
-      if (!state.roomCode) {
-        state.roomCode = (roomInput.value.trim() || Math.random().toString(36).slice(2, 7)).toUpperCase();
-      }
-      const me = state.players.find(p => p.id === state.meId);
-      if (me) {
-        me.name = nameInput.value.trim().slice(0, 20);
-        renderLobbyPlayers();
-      } else {
-        addPlayer(nameInput.value, state.meId);
-      }
-      document.getElementById("lobbyFeedback").textContent = `Conectado a la sala ${state.roomCode}.`;
-    });
-
-    let botCounter = 1;
-    document.getElementById("addBotBtn").addEventListener("click", () => {
-      if (!state.roomCode) state.roomCode = "MATE10";
-      const ok = addPlayer(`Jugador ${botCounter++}`);
-      if (ok) {
-        document.getElementById("lobbyFeedback").textContent = "Jugador de prueba agregado para probar votaciones.";
-      }
-    });
-
-    document.getElementById("customAudioInput").addEventListener("change", (e) => {
-      const files = Array.from(e.target.files || []);
-      files.forEach(file => {
-        const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
-        SOUND_BANK.push({
-          id: "custom_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-          label: `🎵 ${cleanTitle}`,
-          hint: "Sonido cargado desde archivo de audio",
-          type: "file",
-          url: URL.createObjectURL(file)
-        });
-      });
-      updateHud();
-    });
-
-    document.getElementById("startMatchBtn").addEventListener("click", () => {
-      state.players.forEach(p => { p.score = 0; });
-      state.usedSoundIds = [];
-      setupRound(1);
-    });
-
-    document.getElementById("playTargetBtn").addEventListener("click", () => triggerSound(state.currentSound));
-    document.getElementById("recordBtn").addEventListener("click", startRecording);
-    document.getElementById("stopRecordBtn").addEventListener("click", stopRecording);
-
-    document.getElementById("goVoteBtn").addEventListener("click", () => {
-      document.getElementById("votePanel").scrollIntoView({ behavior: "smooth" });
-    });
-
-    document.getElementById("nextRoundBtn").addEventListener("click", () => {
-      finalizeRoundScores();
-      if (state.round < TOTAL_ROUNDS) {
-        setupRound(state.round + 1);
-      } else {
-        showEndScreen();
-      }
-    });
-
-    document.getElementById("playAgainBtn").addEventListener("click", () => {
-      state.players.forEach(p => { p.score = 0; });
-      state.usedSoundIds = [];
-      setupRound(1);
-    });
-
-    updateHud();
-  </script>
-<script type="module">
-<script type="module">
+  <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, update, onValue, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, update, onValue, remove, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDxovrk8AJA_UwwbllpPaLjhVBWMKWQBnA",
@@ -983,8 +579,6 @@
     const MAX_ROUNDS = 10;
     const MAX_RECORD_MS = 5000;
 
-    const CATEGORIES = ["Default", "Anime", "Memes", "Comandante"];
-
     const SOUND_BANK = [
       { id: "alarm", category: "Default", label: "⏰ Alarma de despertador", hint: "Pi-pi-pi insistente de lunes a la mañana", type: "synth", fn: playAlarm },
       { id: "laser", category: "Default", label: "🔫 Láser retro / arcade", hint: "Piu-piu clásico de maquinitas", type: "synth", fn: playLaser },
@@ -1002,7 +596,6 @@
       { id: "cmd_horn", category: "Comandante", label: "🚢 Bocina de comando", hint: "Grave y contundente", type: "synth", fn: playHorn }
     ];
 
-    // Control estricto para evitar que suenen dos sonidos superpuestos
     let audioCtx = null;
     let activeSynthNodes = [];
     let currentAudioEl = null;
@@ -1034,8 +627,7 @@
 
     function scheduleTone(type, startFreq, endFreq, offsetSec, durationSec, peakGain = 0.14) {
       const ctx = getAudioCtx();
-      const now = ctx.currentTime + 0.02;
-      const t0 = now + offsetSec;
+      const t0 = ctx.currentTime + 0.02 + offsetSec;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
@@ -1136,7 +728,6 @@
       }
     }
 
-    // Intro animada del T-Rex mordiendo <> con fondo transparente
     function runTrexIntro() {
       const overlay = document.createElement("div");
       overlay.id = "trexIntroOverlay";
@@ -1165,19 +756,18 @@
         let jawOpen = 0;
         let dir = 1;
         let frames = 0;
-        const maxFrames = 62;
+        const maxFrames = 58;
 
         const off = document.createElement("canvas");
         off.width = img.width;
         off.height = img.height;
         const offCtx = off.getContext("2d");
 
-        let transparentImgData = null;
+        let drawable = img;
         try {
           offCtx.drawImage(img, 0, 0);
           const data = offCtx.getImageData(0, 0, off.width, off.height);
           const px = data.data;
-          // Elimina el fondo azul oscuro alrededor del logo manteniendo el arte interior
           for (let i = 0; i < px.length; i += 4) {
             const r = px[i], g = px[i + 1], b = px[i + 2];
             if (b > 35 && r < 45 && g < 55) {
@@ -1185,9 +775,9 @@
             }
           }
           offCtx.putImageData(data, 0, 0);
-          transparentImgData = off;
+          drawable = off;
         } catch (_) {
-          transparentImgData = img;
+          drawable = img;
         }
 
         const renderFrame = () => {
@@ -1197,12 +787,8 @@
           if (jawOpen >= 1) { jawOpen = 1; dir = -1; }
           if (jawOpen <= 0) { jawOpen = 0; dir = 1; }
 
-          // Dibuja el cuerpo/cabeza del T-Rex
-          ctx.save();
-          ctx.drawImage(transparentImgData, 0, 0, canvas.width, canvas.height);
-          ctx.restore();
+          ctx.drawImage(drawable, 0, 0, canvas.width, canvas.height);
 
-          // Efecto dinámico de mordida sobre <> en el centro de la boca
           const biteOffset = Math.round((1 - jawOpen) * 7);
           ctx.save();
           ctx.font = "900 28px monospace";
@@ -1211,7 +797,7 @@
           ctx.fillStyle = "#FF9F1C";
           ctx.strokeStyle = "#161229";
           ctx.lineWidth = 4;
-          const chevrons = `${"&lt;".replace("&lt;", "<")}${"&gt;".replace("&gt;", ">")}`;
+          const chevrons = String.fromCharCode(60) + String.fromCharCode(62);
           ctx.strokeText(chevrons, 214 - biteOffset, 134);
           ctx.fillText(chevrons, 214 - biteOffset, 134);
           ctx.restore();
@@ -1234,7 +820,7 @@
     const meId = "p_" + Math.random().toString(36).slice(2, 7);
     let roomCode = "";
     let isRoomCreator = false;
-    let selectedMode = null; // "create" | "join"
+    let selectedMode = null;
     let unsubscribeRoom = null;
     let lastSyncedRound = 0;
     let winnerFanfarePlayed = false;
@@ -1246,7 +832,7 @@
 
     let roomState = {
       phase: "lobby",
-      stage: "record", // "record" | "vote"
+      stage: "record",
       round: 1,
       totalRounds: 5,
       categories: ["Default"],
@@ -1268,62 +854,6 @@
     const previewAudio = document.getElementById("myPreviewAudio");
     const startMatchBtn = document.getElementById("startMatchBtn");
     const playAgainBtn = document.getElementById("playAgainBtn");
-
-    // Construir selector de modo (Crear sala vs Entrar a sala) y opciones del creador
-    const modeContainer = document.createElement("div");
-    modeContainer.id = "modeContainer";
-    modeContainer.style.marginTop = "14px";
-    modeContainer.innerHTML = `
-      <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-        <button id="chooseCreateBtn" type="button" class="btn btn-coral">➕ Crear sala</button>
-        <button id="chooseJoinBtn" type="button" class="btn btn-cyan">🚪 Entrar a sala</button>
-      </div>
-      <div id="createOptionsBox" style="display:none; background:#F4EEFF; border:2.5px solid var(--ink); border-radius:18px; padding:14px; margin-bottom:12px;">
-        <div class="grid-2" style="margin-top:0;">
-          <div>
-            <label for="roundsSelect">Cantidad de rondas (3 a 10)</label>
-            <select id="roundsSelect" style="width:100%; padding:11px 12px; border-radius:14px; border:2.5px solid var(--ink); font-weight:800; background:#fff;">
-              ${Array.from({ length: MAX_ROUNDS - MIN_ROUNDS + 1 }, (_, i) => i + MIN_ROUNDS)
-                .map(n => `<option value="${n}" ${n === 5 ? "selected" : ""}>${n} rondas</option>`).join("")}
-            </select>
-          </div>
-          <div>
-            <label>Categorías de sonidos (solo creador)</label>
-            <div id="categoriesChecklist" style="display:flex; flex-wrap:wrap; gap:8px;">
-              ${CATEGORIES.map(cat => `
-                <label style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:2px solid var(--ink); border-radius:10px; padding:6px 10px; margin:0; text-transform:none; cursor:pointer;">
-                  <input type="checkbox" class="cat-checkbox" value="${cat}" ${cat === "Default" ? "checked" : ""} />
-                  <span>${cat}</span>
-                </label>
-              `).join("")}
-            </div>
-          </div>
-        </div>
-        <div style="margin-top:12px;">
-          <label for="sharedSoundUrlInput">Sonido público compartido (URL MP3/WAV/OGG, ej: audio/Memes/clip.mp3)</label>
-          <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <select id="sharedSoundCat" style="padding:10px; border-radius:12px; border:2px solid var(--ink); font-weight:700; background:#fff;">
-              ${CATEGORIES.map(cat => `<option value="${cat}">${cat}</option>`).join("")}
-            </select>
-            <input id="sharedSoundLabel" type="text" placeholder="Nombre del sonido (ej: Risa de meme)" style="flex:1; min-width:160px;" />
-            <input id="sharedSoundUrlInput" type="text" placeholder="https://.../audio/Memes/risa.mp3" style="flex:2; min-width:210px;" />
-            <button id="addSharedSoundBtn" type="button" class="btn btn-yellow">Sumar a sala</button>
-          </div>
-        </div>
-      </div>
-      <div style="display:flex; flex-wrap:wrap; gap:10px;">
-        <button id="confirmModeBtn" type="button" class="btn btn-coral" style="display:none;">Confirmar</button>
-        <button id="deleteRoomBtn" type="button" class="btn btn-ghost">🧹 Borrar datos de esta sala</button>
-      </div>
-    `;
-
-    const addBotBtnEl = document.getElementById("addBotBtn");
-    if (addBotBtnEl) addBotBtnEl.style.display = "none";
-    const joinCreateBtnEl = document.getElementById("joinCreateBtn");
-    if (joinCreateBtnEl) joinCreateBtnEl.style.display = "none";
-
-    startMatchBtn.textContent = "Empezar a jugar!";
-    startMatchBtn.parentElement.insertBefore(modeContainer, startMatchBtn);
 
     const sendLocalBtn = document.createElement("button");
     sendLocalBtn.id = "sendLocalBtn";
@@ -1349,21 +879,12 @@
     clearMatchFilesBtn.style.display = "none";
     nextRoundBtn.parentElement.prepend(clearMatchFilesBtn);
 
-    // Etiqueta de cierre de votación y faltantes
-    nextRoundBtn.textContent = "Cerrar votación";
     const closeVoteCounterEl = document.createElement("div");
     closeVoteCounterEl.id = "closeVoteCounter";
     closeVoteCounterEl.className = "status-note";
     closeVoteCounterEl.style.display = "none";
     closeVoteCounterEl.style.marginTop = "10px";
     nextRoundBtn.parentElement.insertAdjacentElement("afterend", closeVoteCounterEl);
-
-    // Botón final: Jugar otra partida -> vuelve al menú inicial
-    playAgainBtn.textContent = "Jugar otra partida";
-
-    const endPanel = endScreen.querySelector(".panel");
-    const endHeading = endPanel.querySelector("h2");
-    if (endHeading) endHeading.textContent = "🏆 Ranking de imitadores";
 
     function showScreen(el) {
       [lobbyScreen, roundScreen, endScreen].forEach(s => s.classList.remove("active"));
@@ -1505,7 +1026,7 @@
 
         const voteControlsHtml = isMe
           ? `<div style="font-size:0.8rem; font-weight:700; color:var(--muted);">No podés votar tu propia grabación.</div>`
-          : `<div class="vote-row" style="align-items:center;">
+          : `<div class="vote-row">
                ${[1, 2, 3, 4, 5].map(pts => `
                  <button type="button" class="vote-btn ${myVote === pts ? "selected" : ""}" data-sub="${sub.playerId}" data-pts="${pts}">
                    ${pts}
@@ -1617,6 +1138,20 @@
       document.getElementById("recStatusText").textContent = "Archivos de la partida eliminados.";
     }
 
+    async function startOrAdvanceRound(nextRoundNum) {
+      if (!roomCode) return;
+      const pool = getAllAvailableSounds();
+      const soundId = pool[Math.floor(Math.random() * pool.length)].id;
+      await update(ref(db, `rooms/${roomCode}`), {
+        phase: "round",
+        stage: "record",
+        round: nextRoundNum,
+        currentSoundId: soundId,
+        submissions: null,
+        closedVoters: null
+      });
+    }
+
     async function checkAndAdvanceIfAllClosed() {
       if (!roomCode || advancingRoundLock || roomState.stage !== "vote") return;
       const totalPlayers = Math.max(1, getPlayersArray().length);
@@ -1725,12 +1260,14 @@
     }
 
     function listenToRoom(code) {
+      const cleanCode = (code || "").trim().toUpperCase();
+      if (!cleanCode) return;
       if (unsubscribeRoom) unsubscribeRoom();
-      const roomRef = ref(db, `rooms/${code}`);
+      const roomRef = ref(db, `rooms/${cleanCode}`);
       unsubscribeRoom = onValue(roomRef, (snapshot) => {
         syncFromFirebase(snapshot.val());
       }, (err) => {
-        document.getElementById("lobbyFeedback").textContent = "Error al conectar con Firebase: " + err.message;
+        document.getElementById("lobbyFeedback").textContent = "Error al sincronizar sala: " + err.message;
       });
     }
 
@@ -1781,54 +1318,49 @@
           feedback.textContent = "Ingresá el código de la sala a la que querés entrar.";
           return;
         }
-        roomCode = joinCode;
-        isRoomCreator = false;
 
-        const currentPlayers = Object.values(roomState.players || {});
-        const alreadyInside = Boolean(roomState.players && roomState.players[meId]);
-        if (!alreadyInside && currentPlayers.length >= MAX_PLAYERS) {
+        const snap = await get(ref(db, `rooms/${joinCode}`));
+        const existingRoom = snap.exists() ? snap.val() : null;
+        const currentPlayersObj = existingRoom?.players || {};
+        const currentPlayersArr = Object.values(currentPlayersObj);
+        const alreadyInside = Boolean(currentPlayersObj[meId]);
+
+        if (!alreadyInside && currentPlayersArr.length >= MAX_PLAYERS) {
           feedback.textContent = `La sala ${joinCode} ya alcanzó el límite de ${MAX_PLAYERS} jugadores.`;
           return;
         }
 
-        const prevScore = alreadyInside ? (roomState.players[meId].score || 0) : 0;
-        await set(ref(db, `rooms/${joinCode}/players/${meId}`), {
-          id: meId,
-          name: cleanName,
-          score: prevScore
-        });
+        roomCode = joinCode;
+        isRoomCreator = false;
+
+        if (!existingRoom) {
+          await set(ref(db, `rooms/${joinCode}`), {
+            phase: "lobby",
+            stage: "record",
+            round: 1,
+            totalRounds: 5,
+            categories: ["Default"],
+            players: {
+              [meId]: { id: meId, name: cleanName, score: 0 }
+            },
+            submissions: null,
+            sharedSounds: {},
+            closedVoters: null
+          });
+        } else {
+          const prevScore = alreadyInside ? (currentPlayersObj[meId].score || 0) : 0;
+          await set(ref(db, `rooms/${joinCode}/players/${meId}`), {
+            id: meId,
+            name: cleanName,
+            score: prevScore
+          });
+        }
 
         listenToRoom(joinCode);
         feedback.textContent = `Entraste a la sala ${joinCode}.`;
       }
     }
 
-    function pickRandomSoundId() {
-      const pool = getAllAvailableSounds();
-      const idx = Math.floor(Math.random() * pool.length);
-      return pool[idx].id;
-    }
-
-    async function startOrAdvanceRound(nextRoundNum) {
-      if (!roomCode) return;
-      const soundId = pickRandomSoundId();
-      await update(ref(db, `rooms/${roomCode}`), {
-        phase: "round",
-        stage: "record",
-        round: nextRoundNum,
-        currentSoundId: soundId,
-        submissions: null,
-        closedVoters: null
-      });
-    }
-
-    async function closeMyVote() {
-      if (!roomCode || roomState.stage !== "vote") return;
-      await set(ref(db, `rooms/${roomCode}/closedVoters/${meId}`), true);
-      await checkAndAdvanceIfAllClosed();
-    }
-
-    // Grabación local con MediaRecorder (hasta 5 segundos)
     let mediaRecorder = null;
     let recChunks = [];
     let recTimer = null;
@@ -2010,7 +1542,11 @@
       votePanel.scrollIntoView({ behavior: "smooth" });
     });
 
-    nextRoundBtn.addEventListener("click", closeMyVote);
+    nextRoundBtn.addEventListener("click", async () => {
+      if (!roomCode || roomState.stage !== "vote") return;
+      await set(ref(db, `rooms/${roomCode}/closedVoters/${meId}`), true);
+      await checkAndAdvanceIfAllClosed();
+    });
 
     playAgainBtn.addEventListener("click", () => {
       stopAllSounds();
