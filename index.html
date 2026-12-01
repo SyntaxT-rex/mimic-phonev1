@@ -76,17 +76,6 @@
       letter-spacing: -0.01em;
     }
 
-    .brand-tag {
-      background: var(--yellow);
-      border: 2px solid var(--ink);
-      border-radius: 999px;
-      padding: 3px 10px;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 0.72rem;
-      font-weight: 800;
-      text-transform: uppercase;
-    }
-
     .hud-pills {
       display: flex;
       flex-wrap: wrap;
@@ -333,17 +322,6 @@
       border-radius: 14px;
       padding: 10px 14px;
     }
-
-    .audio-upload-row {
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 2px dashed rgba(22, 18, 41, 0.25);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
   </style>
 </head>
 <body>
@@ -351,7 +329,6 @@
     <header class="topbar">
       <div class="brand">
         <span>Mimic Phone</span>
-        <span class="brand-tag">3–10 Rondas · Hasta 15</span>
       </div>
       <div class="hud-pills">
         <span id="hudRoom" class="pill">Sala: ---</span>
@@ -419,36 +396,13 @@
                 </div>
               </div>
             </div>
-
-            <div style="margin-top:12px;">
-              <label for="sharedSoundUrlInput">Sonido público compartido para todos (URL MP3/WAV/OGG)</label>
-              <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                <select id="sharedSoundCat" style="max-width:160px;">
-                  <option value="Default">Default</option>
-                  <option value="Anime">Anime</option>
-                  <option value="Memes">Memes</option>
-                  <option value="Comandante">Comandante</option>
-                </select>
-                <input id="sharedSoundLabel" type="text" placeholder="Nombre del sonido" style="flex:1; min-width:150px;" />
-                <input id="sharedSoundUrlInput" type="text" placeholder="https://.../audio/Memes/clip.mp3" style="flex:2; min-width:200px;" />
-                <button id="addSharedSoundBtn" type="button" class="btn btn-yellow">Sumar a sala</button>
-              </div>
-            </div>
           </div>
 
           <div style="display:flex; flex-wrap:wrap; gap:10px;">
             <button id="confirmModeBtn" type="button" class="btn btn-coral" style="display:none;">Confirmar</button>
-            <button id="deleteRoomBtn" type="button" class="btn btn-ghost">🧹 Borrar datos de esta sala</button>
+            <button id="deleteRoomBtn" type="button" class="btn btn-ghost" style="display:none;">🗑️ Eliminar archivos de partida</button>
             <button id="startMatchBtn" type="button" class="btn btn-lime" disabled>Empezar a jugar!</button>
           </div>
-        </div>
-
-        <div class="audio-upload-row">
-          <div>
-            <div style="font-weight:800; font-size:0.88rem;">🔊 Cargar sonidos locales (MP3 / WAV / OGG)</div>
-            <div style="font-size:0.8rem; color:var(--muted);">Se suman a la categoría elegida en este dispositivo; para que suenen en todos los celulares, usá URLs públicas arriba.</div>
-          </div>
-          <input id="customAudioInput" type="file" accept="audio/*" multiple />
         </div>
       </div>
 
@@ -668,11 +622,7 @@
       stopAllSounds();
 
       try {
-        if ((soundObj.type === "file" || soundObj.type === "url") && soundObj.url) {
-          const audio = new Audio(soundObj.url);
-          currentAudioEl = audio;
-          audio.play().catch(() => {});
-        } else if (typeof soundObj.fn === "function") {
+        if (typeof soundObj.fn === "function") {
           soundObj.fn();
         }
       } finally {
@@ -690,6 +640,7 @@
     let lastSyncedRound = 0;
     let winnerFanfarePlayed = false;
     let advancingRoundLock = false;
+    let checkedRoomHasData = false;
 
     let myLocalBlob = null;
     let myLocalAudioUrl = null;
@@ -704,7 +655,6 @@
       currentSoundId: null,
       players: {},
       submissions: {},
-      sharedSounds: {},
       closedVoters: {}
     };
 
@@ -719,6 +669,8 @@
     const previewAudio = document.getElementById("myPreviewAudio");
     const startMatchBtn = document.getElementById("startMatchBtn");
     const playAgainBtn = document.getElementById("playAgainBtn");
+    const deleteRoomBtn = document.getElementById("deleteRoomBtn");
+    const roomCodeInput = document.getElementById("roomCodeInput");
 
     const sendLocalBtn = document.createElement("button");
     sendLocalBtn.id = "sendLocalBtn";
@@ -728,21 +680,13 @@
     sendLocalBtn.style.display = "none";
     recordBtn.parentElement.insertBefore(sendLocalBtn, goVoteBtn);
 
-    const downloadAndClearMineBtn = document.createElement("button");
-    downloadAndClearMineBtn.id = "downloadAndClearMineBtn";
-    downloadAndClearMineBtn.type = "button";
-    downloadAndClearMineBtn.className = "btn btn-cyan";
-    downloadAndClearMineBtn.textContent = "⬇️ Descargar y eliminar mi grabación";
-    downloadAndClearMineBtn.style.display = "none";
-    recordBtn.parentElement.insertBefore(downloadAndClearMineBtn, goVoteBtn);
-
-    const clearMatchFilesBtn = document.createElement("button");
-    clearMatchFilesBtn.id = "clearMatchFilesBtn";
-    clearMatchFilesBtn.type = "button";
-    clearMatchFilesBtn.className = "btn btn-ghost";
-    clearMatchFilesBtn.textContent = "🗑️ Eliminar archivos de partida";
-    clearMatchFilesBtn.style.display = "none";
-    nextRoundBtn.parentElement.prepend(clearMatchFilesBtn);
+    const downloadMyClipBtn = document.createElement("button");
+    downloadMyClipBtn.id = "downloadMyClipBtn";
+    downloadMyClipBtn.type = "button";
+    downloadMyClipBtn.className = "btn btn-cyan";
+    downloadMyClipBtn.textContent = "⬇️ Descargar mi grabación";
+    downloadMyClipBtn.style.display = "none";
+    recordBtn.parentElement.insertBefore(downloadMyClipBtn, goVoteBtn);
 
     const closeVoteCounterEl = document.createElement("div");
     closeVoteCounterEl.id = "closeVoteCounter";
@@ -754,6 +698,7 @@
     function showScreen(el) {
       [lobbyScreen, roundScreen, endScreen].forEach(s => s.classList.remove("active"));
       el.classList.add("active");
+      updateDeleteRoomVisibility();
     }
 
     function getPlayersArray() {
@@ -766,10 +711,8 @@
 
     function getAllAvailableSounds() {
       const activeCats = roomState.categories && roomState.categories.length ? roomState.categories : ["Default"];
-      const builtInFiltered = SOUND_BANK.filter(s => activeCats.includes(s.category));
-      const sharedArr = Object.values(roomState.sharedSounds || {}).filter(s => activeCats.includes(s.category || "Default"));
-      const combined = [...builtInFiltered, ...sharedArr];
-      return combined.length ? combined : SOUND_BANK;
+      const filtered = SOUND_BANK.filter(s => activeCats.includes(s.category));
+      return filtered.length ? filtered : SOUND_BANK;
     }
 
     function getCurrentSound() {
@@ -789,6 +732,28 @@
       btnEl.classList.toggle("btn-heartbeat", Boolean(active));
     }
 
+    function updateDeleteRoomVisibility() {
+      const isLobbyActive = lobbyScreen.classList.contains("active");
+      const hasActiveRoomState = Boolean(roomCode && Object.keys(roomState.players || {}).length > 0);
+      deleteRoomBtn.style.display = (isLobbyActive && (hasActiveRoomState || checkedRoomHasData)) ? "inline-flex" : "none";
+    }
+
+    async function refreshRoomSavedStatus() {
+      const candidateCode = (roomCodeInput.value.trim() || roomCode || "").toUpperCase();
+      if (!candidateCode) {
+        checkedRoomHasData = false;
+        updateDeleteRoomVisibility();
+        return;
+      }
+      try {
+        const snap = await get(ref(db, `rooms/${candidateCode}`));
+        checkedRoomHasData = snap.exists() && snap.val() !== null;
+      } catch (_) {
+        checkedRoomHasData = false;
+      }
+      updateDeleteRoomVisibility();
+    }
+
     function updateHud() {
       const playersArr = getPlayersArray();
       const totalR = Number(roomState.totalRounds || 5);
@@ -798,6 +763,7 @@
       document.getElementById("soundPoolCount").textContent = `${getAllAvailableSounds().length} sonidos activos`;
       startMatchBtn.disabled = playersArr.length < 1 || !roomCode;
       setFlowPulse(startMatchBtn, !startMatchBtn.disabled && roomState.phase === "lobby");
+      updateDeleteRoomVisibility();
     }
 
     function renderLobbyPlayers() {
@@ -843,12 +809,11 @@
       recordBtn.style.display = isRecordStage ? "inline-flex" : "none";
       stopRecordBtn.style.display = isRecordStage ? "inline-flex" : "none";
       sendLocalBtn.style.display = (isRecordStage && hasPendingLocalAudio) ? "inline-flex" : "none";
-      downloadAndClearMineBtn.style.display = hasMyLocalClip ? "inline-flex" : "none";
+      downloadMyClipBtn.style.display = hasMyLocalClip ? "inline-flex" : "none";
       goVoteBtn.style.display = isRecordStage ? "inline-flex" : "none";
       goVoteBtn.disabled = subsCount < 1;
 
       votePanel.style.display = isRecordStage ? "none" : "block";
-      clearMatchFilesBtn.style.display = "inline-flex";
 
       setFlowPulse(recordBtn, isRecordStage && !hasPendingLocalAudio && !iAlreadySent);
       setFlowPulse(sendLocalBtn, isRecordStage && hasPendingLocalAudio);
@@ -959,7 +924,7 @@
       document.getElementById("recProgressBar").style.width = "0%";
     }
 
-    async function downloadAndClearMyRecording() {
+    function downloadMyRecordingOnly() {
       if (!myLocalBlob || !myLocalAudioUrl) return;
 
       const ext = getExtensionFromMime(myLocalBlob.type);
@@ -973,34 +938,6 @@
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-
-      clearLocalAudioPreview();
-      if (roomCode) {
-        await remove(ref(db, `rooms/${roomCode}/submissions/${meId}`)).catch(() => {});
-      }
-      updateRoundStageUI();
-      renderSubmissions();
-      document.getElementById("recStatusText").textContent = "Grabación descargada y eliminada de tu dispositivo.";
-    }
-
-    async function clearMatchFiles() {
-      clearLocalAudioPreview();
-
-      for (let i = SOUND_BANK.length - 1; i >= 0; i--) {
-        if (SOUND_BANK[i].type === "file" && SOUND_BANK[i].url?.startsWith("blob:")) {
-          URL.revokeObjectURL(SOUND_BANK[i].url);
-          SOUND_BANK.splice(i, 1);
-        }
-      }
-
-      if (roomCode) {
-        await remove(ref(db, `rooms/${roomCode}/submissions`)).catch(() => {});
-      }
-
-      updateHud();
-      renderSubmissions();
-      updateRoundStageUI();
-      document.getElementById("recStatusText").textContent = "Archivos de la partida eliminados.";
     }
 
     async function startOrAdvanceRound(nextRoundNum) {
@@ -1060,6 +997,7 @@
 
     function syncFromFirebase(data) {
       if (!data) {
+        checkedRoomHasData = false;
         roomState = {
           phase: "lobby",
           stage: "record",
@@ -1069,7 +1007,6 @@
           currentSoundId: null,
           players: {},
           submissions: {},
-          sharedSounds: {},
           closedVoters: {}
         };
         renderLobbyPlayers();
@@ -1078,6 +1015,7 @@
         return;
       }
 
+      checkedRoomHasData = true;
       roomState = {
         phase: data.phase || "lobby",
         stage: data.stage || "record",
@@ -1087,7 +1025,6 @@
         currentSoundId: data.currentSoundId || null,
         players: data.players || {},
         submissions: data.submissions || {},
-        sharedSounds: data.sharedSounds || {},
         closedVoters: data.closedVoters || {}
       };
 
@@ -1143,7 +1080,6 @@
 
     async function confirmRoomAction() {
       const nameInput = document.getElementById("playerNameInput");
-      const roomInput = document.getElementById("roomCodeInput");
       const feedback = document.getElementById("lobbyFeedback");
 
       const cleanName = nameInput.value.trim().slice(0, 20);
@@ -1153,13 +1089,13 @@
       }
 
       if (selectedMode === "create") {
-        const chosenCode = (roomInput.value.trim() || Math.random().toString(36).slice(2, 7)).toUpperCase();
+        const chosenCode = (roomCodeInput.value.trim() || Math.random().toString(36).slice(2, 7)).toUpperCase();
         const chosenRounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Number(document.getElementById("roundsSelect").value || 5)));
         const chosenCats = getSelectedCreatorCategories();
 
         roomCode = chosenCode;
         isRoomCreator = true;
-        roomInput.value = chosenCode;
+        roomCodeInput.value = chosenCode;
 
         await set(ref(db, `rooms/${chosenCode}`), {
           phase: "lobby",
@@ -1171,14 +1107,13 @@
             [meId]: { id: meId, name: cleanName, score: 0 }
           },
           submissions: null,
-          sharedSounds: {},
           closedVoters: null
         });
 
         listenToRoom(chosenCode);
         feedback.textContent = `Sala ${chosenCode} creada (${chosenRounds} rondas · Categorías: ${chosenCats.join(", ")}).`;
       } else if (selectedMode === "join") {
-        const joinCode = roomInput.value.trim().toUpperCase();
+        const joinCode = roomCodeInput.value.trim().toUpperCase();
         if (!joinCode) {
           feedback.textContent = "Ingresá el código de la sala a la que querés entrar.";
           return;
@@ -1209,7 +1144,6 @@
               [meId]: { id: meId, name: cleanName, score: 0 }
             },
             submissions: null,
-            sharedSounds: {},
             closedVoters: null
           });
         } else {
@@ -1291,13 +1225,17 @@
       }
     }
 
+    roomCodeInput.addEventListener("input", () => {
+      refreshRoomSavedStatus();
+    });
+
     document.getElementById("chooseCreateBtn").addEventListener("click", () => {
       selectedMode = "create";
       document.getElementById("createOptionsBox").style.display = "block";
       const confirmBtn = document.getElementById("confirmModeBtn");
       confirmBtn.style.display = "inline-flex";
       confirmBtn.textContent = "Crear sala ahora";
-      document.getElementById("roomCodeInput").placeholder = "Código nuevo (ej: FIESTA5)";
+      roomCodeInput.placeholder = "Código nuevo (ej: FIESTA5)";
     });
 
     document.getElementById("chooseJoinBtn").addEventListener("click", () => {
@@ -1306,45 +1244,23 @@
       const confirmBtn = document.getElementById("confirmModeBtn");
       confirmBtn.style.display = "inline-flex";
       confirmBtn.textContent = "Entrar a la sala";
-      document.getElementById("roomCodeInput").placeholder = "Ingresá el código de sala";
+      roomCodeInput.placeholder = "Ingresá el código de sala";
     });
 
     document.getElementById("confirmModeBtn").addEventListener("click", confirmRoomAction);
 
-    document.getElementById("addSharedSoundBtn").addEventListener("click", async () => {
-      if (!roomCode || !isRoomCreator) return;
-      const cat = document.getElementById("sharedSoundCat").value;
-      const labelTxt = document.getElementById("sharedSoundLabel").value.trim();
-      const urlTxt = document.getElementById("sharedSoundUrlInput").value.trim();
-      if (!urlTxt) return;
-      const soundId = "shared_" + Date.now().toString(36);
-      await set(ref(db, `rooms/${roomCode}/sharedSounds/${soundId}`), {
-        id: soundId,
-        category: cat,
-        label: `🎧 ${labelTxt || "Sonido compartido"}`,
-        hint: `Audio público en categoría ${cat}`,
-        type: "url",
-        url: urlTxt
-      });
-      document.getElementById("sharedSoundLabel").value = "";
-      document.getElementById("sharedSoundUrlInput").value = "";
-      updateHud();
-    });
-
-    document.getElementById("deleteRoomBtn").addEventListener("click", async () => {
-      const codeToDelete = (document.getElementById("roomCodeInput").value.trim() || roomCode || "").toUpperCase();
-      if (!codeToDelete) {
-        document.getElementById("lobbyFeedback").textContent = "Indicá o abrí un código de sala para borrar sus datos.";
-        return;
-      }
+    deleteRoomBtn.addEventListener("click", async () => {
+      const codeToDelete = (roomCodeInput.value.trim() || roomCode || "").toUpperCase();
+      if (!codeToDelete) return;
       await remove(ref(db, `rooms/${codeToDelete}`)).catch(() => {});
       if (roomCode === codeToDelete) {
         roomCode = "";
         isRoomCreator = false;
       }
+      checkedRoomHasData = false;
       clearLocalAudioPreview();
       syncFromFirebase(null);
-      document.getElementById("lobbyFeedback").textContent = `Datos de la sala ${codeToDelete} eliminados.`;
+      document.getElementById("lobbyFeedback").textContent = `Datos de la partida en la sala ${codeToDelete} eliminados.`;
     });
 
     sendLocalBtn.addEventListener("click", async () => {
@@ -1360,25 +1276,7 @@
       updateRoundStageUI();
     });
 
-    downloadAndClearMineBtn.addEventListener("click", downloadAndClearMyRecording);
-    clearMatchFilesBtn.addEventListener("click", clearMatchFiles);
-
-    document.getElementById("customAudioInput").addEventListener("change", (e) => {
-      const files = Array.from(e.target.files || []);
-      const activeCat = isRoomCreator ? getSelectedCreatorCategories()[0] : "Default";
-      files.forEach(file => {
-        const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
-        SOUND_BANK.push({
-          id: "custom_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-          category: activeCat,
-          label: `🎵 ${cleanTitle}`,
-          hint: `Sonido local en ${activeCat} (solo audible en este dispositivo)`,
-          type: "file",
-          url: URL.createObjectURL(file)
-        });
-      });
-      updateHud();
-    });
+    downloadMyClipBtn.addEventListener("click", downloadMyRecordingOnly);
 
     startMatchBtn.addEventListener("click", async () => {
       if (!roomCode) return;
@@ -1426,9 +1324,10 @@
       lastSyncedRound = 0;
       winnerFanfarePlayed = false;
       advancingRoundLock = false;
+      checkedRoomHasData = false;
       document.getElementById("createOptionsBox").style.display = "none";
       document.getElementById("confirmModeBtn").style.display = "none";
-      document.getElementById("roomCodeInput").value = "";
+      roomCodeInput.value = "";
       document.getElementById("lobbyFeedback").textContent = "Volviste al menú inicial. Elegí Crear sala o Entrar a sala.";
       syncFromFirebase(null);
     });
