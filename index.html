@@ -344,52 +344,6 @@
       justify-content: space-between;
       gap: 10px;
     }
-
-    #trexIntroOverlay {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      background: rgba(22, 18, 41, 0.68);
-      backdrop-filter: blur(4px);
-      transition: opacity 0.45s ease;
-    }
-
-    #trexIntroOverlay.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    #trexCanvas {
-      width: min(320px, 78vw);
-      height: auto;
-      image-rendering: pixelated;
-      filter: drop-shadow(0 10px 0 rgba(0, 0, 0, 0.45));
-      animation: trexBiteSnap 1.3s ease-in-out infinite;
-    }
-
-    @keyframes trexBiteSnap {
-      0%, 100% { transform: scale(1) rotate(0deg); }
-      35% { transform: scale(1.06) rotate(-1.5deg); }
-      55% { transform: scale(0.95) rotate(1.5deg); }
-      75% { transform: scale(1.03) rotate(0deg); }
-    }
-
-    .intro-badge {
-      background: var(--yellow);
-      color: var(--ink);
-      border: 2.5px solid var(--ink);
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-family: 'Fredoka', sans-serif;
-      font-weight: 700;
-      font-size: 0.95rem;
-      box-shadow: var(--shadow-pop);
-    }
   </style>
 </head>
 <body>
@@ -726,95 +680,6 @@
           isTriggeringSound = false;
         }, 120);
       }
-    }
-
-    function runTrexIntro() {
-      const overlay = document.createElement("div");
-      overlay.id = "trexIntroOverlay";
-      overlay.innerHTML = `
-        <div class="intro-badge">🦖 ¡ÑAM! Mordiendo &lt;&gt;</div>
-        <canvas id="trexCanvas" width="320" height="320"></canvas>
-        <button id="skipIntroBtn" type="button" class="btn btn-ghost" style="padding:8px 14px; font-size:0.85rem;">Saltar intro</button>
-      `;
-      document.body.appendChild(overlay);
-
-      const canvas = overlay.querySelector("#trexCanvas");
-      const ctx = canvas.getContext("2d");
-
-      const finishIntro = () => {
-        if (!overlay.classList.contains("hidden")) {
-          overlay.classList.add("hidden");
-          setTimeout(() => overlay.remove(), 480);
-        }
-      };
-
-      overlay.querySelector("#skipIntroBtn").addEventListener("click", finishIntro);
-
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        let jawOpen = 0;
-        let dir = 1;
-        let frames = 0;
-        const maxFrames = 58;
-
-        const off = document.createElement("canvas");
-        off.width = img.width;
-        off.height = img.height;
-        const offCtx = off.getContext("2d");
-
-        let drawable = img;
-        try {
-          offCtx.drawImage(img, 0, 0);
-          const data = offCtx.getImageData(0, 0, off.width, off.height);
-          const px = data.data;
-          for (let i = 0; i < px.length; i += 4) {
-            const r = px[i], g = px[i + 1], b = px[i + 2];
-            if (b > 35 && r < 45 && g < 55) {
-              px[i + 3] = 0;
-            }
-          }
-          offCtx.putImageData(data, 0, 0);
-          drawable = off;
-        } catch (_) {
-          drawable = img;
-        }
-
-        const renderFrame = () => {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-          jawOpen += dir * 0.14;
-          if (jawOpen >= 1) { jawOpen = 1; dir = -1; }
-          if (jawOpen <= 0) { jawOpen = 0; dir = 1; }
-
-          ctx.drawImage(drawable, 0, 0, canvas.width, canvas.height);
-
-          const biteOffset = Math.round((1 - jawOpen) * 7);
-          ctx.save();
-          ctx.font = "900 28px monospace";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = "#FF9F1C";
-          ctx.strokeStyle = "#161229";
-          ctx.lineWidth = 4;
-          const chevrons = String.fromCharCode(60) + String.fromCharCode(62);
-          ctx.strokeText(chevrons, 214 - biteOffset, 134);
-          ctx.fillText(chevrons, 214 - biteOffset, 134);
-          ctx.restore();
-
-          frames++;
-          if (frames < maxFrames) {
-            requestAnimationFrame(renderFrame);
-          } else {
-            finishIntro();
-          }
-        };
-
-        requestAnimationFrame(renderFrame);
-      };
-
-      img.onerror = finishIntro;
-      img.src = "Designer.png";
     }
 
     const meId = "p_" + Math.random().toString(36).slice(2, 7);
@@ -1569,7 +1434,6 @@
     });
 
     updateHud();
-    runTrexIntro();
   </script>
 </body>
 </html>
