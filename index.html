@@ -202,6 +202,14 @@
       opacity: 0.45;
       cursor: not-allowed;
     }
+@keyframes slowHeartbeat {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.035); }
+    }
+
+    .btn-heartbeat {
+      animation: slowHeartbeat 1.8s ease-in-out infinite;
+    }
 
     .btn-coral { background: var(--coral); color: #fff; }
     .btn-yellow { background: var(--yellow); color: var(--ink); }
@@ -925,18 +933,28 @@
     const db = getDatabase(app);
 
     const MAX_PLAYERS = 15;
-    const TOTAL_ROUNDS = 5;
+    const MIN_ROUNDS = 3;
+    const MAX_ROUNDS = 10;
     const MAX_RECORD_MS = 5000;
 
+    // Sonidos agrupados por categoría (ej. carpetas /audio/<Categoria>/...)
+    const CATEGORIES = ["Default", "Anime", "Memes", "Comandante"];
+
     const SOUND_BANK = [
-      { id: "alarm", label: "⏰ Alarma de despertador", hint: "Pi-pi-pi insistente de lunes a la mañana", type: "synth", fn: playAlarm },
-      { id: "laser", label: "🔫 Láser retro / arcade", hint: "Piu-piu clásico de maquinitas", type: "synth", fn: playLaser },
-      { id: "siren", label: "🚨 Sirena de patrulla", hint: "Uiu-uiu ascendente y descendente", type: "synth", fn: playSiren },
-      { id: "ding", label: "🔔 Campana de recepción / ascensor", hint: "Ding! claro y agudo", type: "synth", fn: playDing },
-      { id: "boing", label: "🌀 Resorte / Boing cómico", hint: "Boi-oi-oing elástico", type: "synth", fn: playBoing },
-      { id: "horn", label: "📯 Bocina de barco / camión", hint: "Boooo grave y potente", type: "synth", fn: playHorn },
-      { id: "powerup", label: "⭐ Power-up de videojuego", hint: "Escalera rápida hacia arriba", type: "synth", fn: playPowerUp },
-      { id: "trombone", label: "🎺 Trombón de chasco", hint: "Wah-wah-wah-waaaah", type: "synth", fn: playSadTrombone }
+      { id: "alarm", category: "Default", label: "⏰ Alarma de despertador", hint: "Pi-pi-pi insistente de lunes a la mañana", type: "synth", fn: playAlarm },
+      { id: "laser", category: "Default", label: "🔫 Láser retro / arcade", hint: "Piu-piu clásico de maquinitas", type: "synth", fn: playLaser },
+      { id: "siren", category: "Default", label: "🚨 Sirena de patrulla", hint: "Uiu-uiu ascendente y descendente", type: "synth", fn: playSiren },
+      { id: "ding", category: "Default", label: "🔔 Campana de recepción / ascensor", hint: "Ding! claro y agudo", type: "synth", fn: playDing },
+      { id: "boing", category: "Default", label: "🌀 Resorte / Boing cómico", hint: "Boi-oi-oing elástico", type: "synth", fn: playBoing },
+      { id: "horn", category: "Default", label: "📯 Bocina de barco / camión", hint: "Boooo grave y potente", type: "synth", fn: playHorn },
+      { id: "powerup", category: "Default", label: "⭐ Power-up de videojuego", hint: "Escalera rápida hacia arriba", type: "synth", fn: playPowerUp },
+      { id: "trombone", category: "Default", label: "🎺 Trombón de chasco", hint: "Wah-wah-wah-waaaah", type: "synth", fn: playSadTrombone },
+      { id: "anime_spark", category: "Anime", label: "⚡ Destello de técnica especial", hint: "Carga de energía aguda y rápida", type: "synth", fn: playPowerUp },
+      { id: "anime_alert", category: "Anime", label: "❗ Alerta dramática de escena", hint: "Golpe seco y tensión", type: "synth", fn: playAlarm },
+      { id: "meme_boing", category: "Memes", label: "🤡 Rebote de meme clásico", hint: "Resorte exagerado", type: "synth", fn: playBoing },
+      { id: "meme_fail", category: "Memes", label: "📉 Fail de trombón", hint: "Caída clásica de chasco", type: "synth", fn: playSadTrombone },
+      { id: "cmd_whistle", category: "Comandante", label: "📣 Silbato / orden firme", hint: "Señal corta y enérgica", type: "synth", fn: playDing },
+      { id: "cmd_horn", category: "Comandante", label: "🚢 Bocina de comando", hint: "Grave y contundente", type: "synth", fn: playHorn }
     ];
 
     let audioCtx = null;
@@ -1072,6 +1090,27 @@
       });
     }
 
+    function playWinnerFanfare() {
+      const ctx = getAudioCtx();
+      const fanfare = [
+        { f: 523.25, t: 0, d: 0.14 },
+        { f: 659.25, t: 0.15, d: 0.14 },
+        { f: 783.99, t: 0.30, d: 0.16 },
+        { f: 1046.5, t: 0.48, d: 0.45 }
+      ];
+      fanfare.forEach(n => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(n.f, ctx.currentTime + n.t);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime + n.t);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + n.t + n.d);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(ctx.currentTime + n.t);
+        osc.stop(ctx.currentTime + n.t + n.d + 0.02);
+      });
+    }
+
     let currentAudioEl = null;
     function triggerSound(soundObj) {
       if (!soundObj) return;
@@ -1079,7 +1118,7 @@
         currentAudioEl.pause();
         currentAudioEl = null;
       }
-      if (soundObj.type === "file" && soundObj.url) {
+      if ((soundObj.type === "file" || soundObj.type === "url") && soundObj.url) {
         currentAudioEl = new Audio(soundObj.url);
         currentAudioEl.play().catch(() => {});
       } else if (typeof soundObj.fn === "function") {
@@ -1089,8 +1128,11 @@
 
     const meId = "p_" + Math.random().toString(36).slice(2, 7);
     let roomCode = "";
+    let isRoomCreator = false;
+    let selectedMode = null; // "create" | "join"
     let unsubscribeRoom = null;
     let lastSyncedRound = 0;
+    let winnerFanfarePlayed = false;
 
     let myLocalBlob = null;
     let myLocalAudioUrl = null;
@@ -1100,9 +1142,12 @@
       phase: "lobby",
       stage: "record", // "record" | "vote"
       round: 1,
+      totalRounds: 5,
+      categories: ["Default"],
       currentSoundId: null,
       players: {},
-      submissions: {}
+      submissions: {},
+      sharedSounds: {}
     };
 
     const lobbyScreen = document.getElementById("lobbyScreen");
@@ -1114,8 +1159,66 @@
     const goVoteBtn = document.getElementById("goVoteBtn");
     const nextRoundBtn = document.getElementById("nextRoundBtn");
     const previewAudio = document.getElementById("myPreviewAudio");
+    const startMatchBtn = document.getElementById("startMatchBtn");
 
-    // Botón para enviar la grabación local cuando está lista
+    // Construir selector de modo (Crear sala vs Entrar a sala) y opciones del creador
+    const lobbyPanel = lobbyScreen.querySelector(".panel");
+    const modeContainer = document.createElement("div");
+    modeContainer.id = "modeContainer";
+    modeContainer.style.marginTop = "14px";
+    modeContainer.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <button id="chooseCreateBtn" type="button" class="btn btn-coral">➕ Crear sala</button>
+        <button id="chooseJoinBtn" type="button" class="btn btn-cyan">🚪 Entrar a sala</button>
+      </div>
+      <div id="createOptionsBox" style="display:none; background:#F4EEFF; border:2.5px solid var(--ink); border-radius:18px; padding:14px; margin-bottom:12px;">
+        <div class="grid-2" style="margin-top:0;">
+          <div>
+            <label for="roundsSelect">Cantidad de rondas (3 a 10)</label>
+            <select id="roundsSelect" style="width:100%; padding:11px 12px; border-radius:14px; border:2.5px solid var(--ink); font-weight:800; background:#fff;">
+              ${Array.from({ length: MAX_ROUNDS - MIN_ROUNDS + 1 }, (_, i) => i + MIN_ROUNDS)
+                .map(n => `<option value="${n}" ${n === 5 ? "selected" : ""}>${n} rondas</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label>Categorías de sonidos (solo creador)</label>
+            <div id="categoriesChecklist" style="display:flex; flex-wrap:wrap; gap:8px;">
+              ${CATEGORIES.map(cat => `
+                <label style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:2px solid var(--ink); border-radius:10px; padding:6px 10px; margin:0; text-transform:none; cursor:pointer;">
+                  <input type="checkbox" class="cat-checkbox" value="${cat}" ${cat === "Default" ? "checked" : ""} />
+                  <span>${cat}</span>
+                </label>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label for="sharedSoundUrlInput">Sonido público compartido (URL MP3/WAV/OGG, ej: audio/Memes/clip.mp3)</label>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <select id="sharedSoundCat" style="padding:10px; border-radius:12px; border:2px solid var(--ink); font-weight:700; background:#fff;">
+              ${CATEGORIES.map(cat => `<option value="${cat}">${cat}</option>`).join("")}
+            </select>
+            <input id="sharedSoundLabel" type="text" placeholder="Nombre del sonido (ej: Risa de meme)" style="flex:1; min-width:160px;" />
+            <input id="sharedSoundUrlInput" type="text" placeholder="https://.../audio/Memes/risa.mp3" style="flex:2; min-width:210px;" />
+            <button id="addSharedSoundBtn" type="button" class="btn btn-yellow">Sumar a sala</button>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:10px;">
+        <button id="confirmModeBtn" type="button" class="btn btn-coral" style="display:none;">Confirmar</button>
+        <button id="deleteRoomBtn" type="button" class="btn btn-ghost">🧹 Borrar datos de esta sala</button>
+      </div>
+    `;
+
+    // Ocultar botón de prueba si existe y acomodar controles
+    const addBotBtnEl = document.getElementById("addBotBtn");
+    if (addBotBtnEl) addBotBtnEl.style.display = "none";
+    const joinCreateBtnEl = document.getElementById("joinCreateBtn");
+    if (joinCreateBtnEl) joinCreateBtnEl.style.display = "none";
+
+    startMatchBtn.textContent = "Empezar a jugar!";
+    startMatchBtn.parentElement.insertBefore(modeContainer, startMatchBtn);
+
     const sendLocalBtn = document.createElement("button");
     sendLocalBtn.id = "sendLocalBtn";
     sendLocalBtn.type = "button";
@@ -1124,7 +1227,6 @@
     sendLocalBtn.style.display = "none";
     recordBtn.parentElement.insertBefore(sendLocalBtn, goVoteBtn);
 
-    // Botón visible solo para quien grabó: descarga el clip y acto seguido borra su grabación local
     const downloadAndClearMineBtn = document.createElement("button");
     downloadAndClearMineBtn.id = "downloadAndClearMineBtn";
     downloadAndClearMineBtn.type = "button";
@@ -1133,7 +1235,6 @@
     downloadAndClearMineBtn.style.display = "none";
     recordBtn.parentElement.insertBefore(downloadAndClearMineBtn, goVoteBtn);
 
-    // Botón para eliminar archivos de partida (limpia audios cargados y entregas de la sala)
     const clearMatchFilesBtn = document.createElement("button");
     clearMatchFilesBtn.id = "clearMatchFilesBtn";
     clearMatchFilesBtn.type = "button";
@@ -1141,6 +1242,11 @@
     clearMatchFilesBtn.textContent = "🗑️ Eliminar archivos de partida";
     clearMatchFilesBtn.style.display = "none";
     nextRoundBtn.parentElement.prepend(clearMatchFilesBtn);
+
+    // Título de ranking al final
+    const endPanel = endScreen.querySelector(".panel");
+    const endHeading = endPanel.querySelector("h2");
+    if (endHeading) endHeading.textContent = "🏆 Ranking de imitadores";
 
     function showScreen(el) {
       [lobbyScreen, roundScreen, endScreen].forEach(s => s.classList.remove("active"));
@@ -1155,8 +1261,17 @@
       return Object.values(roomState.submissions || {});
     }
 
+    function getAllAvailableSounds() {
+      const activeCats = roomState.categories && roomState.categories.length ? roomState.categories : ["Default"];
+      const builtInFiltered = SOUND_BANK.filter(s => activeCats.includes(s.category));
+      const sharedArr = Object.values(roomState.sharedSounds || {}).filter(s => activeCats.includes(s.category || "Default"));
+      const combined = [...builtInFiltered, ...sharedArr];
+      return combined.length ? combined : SOUND_BANK;
+    }
+
     function getCurrentSound() {
-      return SOUND_BANK.find(s => s.id === roomState.currentSoundId) || SOUND_BANK[0];
+      const pool = getAllAvailableSounds();
+      return pool.find(s => s.id === roomState.currentSoundId) || pool[0];
     }
 
     function getExtensionFromMime(mimeType = "") {
@@ -1166,13 +1281,20 @@
       return "webm";
     }
 
+    function setFlowPulse(btnEl, active) {
+      if (!btnEl) return;
+      btnEl.classList.toggle("btn-heartbeat", Boolean(active));
+    }
+
     function updateHud() {
       const playersArr = getPlayersArray();
+      const totalR = Number(roomState.totalRounds || 5);
       document.getElementById("hudRoom").textContent = "Sala: " + (roomCode || "---");
       document.getElementById("hudPlayers").textContent = `${playersArr.length} / ${MAX_PLAYERS} jugadores`;
-      document.getElementById("hudRound").textContent = `Ronda ${Math.min(roomState.round || 1, TOTAL_ROUNDS)} / ${TOTAL_ROUNDS}`;
-      document.getElementById("soundPoolCount").textContent = `${SOUND_BANK.length} sonidos listos`;
-      document.getElementById("startMatchBtn").disabled = playersArr.length < 1 || !roomCode;
+      document.getElementById("hudRound").textContent = `Ronda ${Math.min(roomState.round || 1, totalR)} / ${totalR}`;
+      document.getElementById("soundPoolCount").textContent = `${getAllAvailableSounds().length} sonidos activos`;
+      startMatchBtn.disabled = playersArr.length < 1 || !roomCode;
+      setFlowPulse(startMatchBtn, !startMatchBtn.disabled && roomState.phase === "lobby");
     }
 
     function renderLobbyPlayers() {
@@ -1189,9 +1311,11 @@
 
     function updateRoundStageUI() {
       const isRecordStage = roomState.stage !== "vote";
-      const subsCount = getSubmissionsArray().length;
+      const subsArr = getSubmissionsArray();
+      const subsCount = subsArr.length;
       const playersCount = Math.max(1, getPlayersArray().length);
       const hasMyLocalClip = Boolean(myLocalBlob && myLocalAudioUrl);
+      const iAlreadySent = subsArr.some(s => s.playerId === meId);
 
       recordBtn.style.display = isRecordStage ? "inline-flex" : "none";
       stopRecordBtn.style.display = isRecordStage ? "inline-flex" : "none";
@@ -1204,11 +1328,18 @@
       nextRoundBtn.style.display = isRecordStage ? "none" : "inline-flex";
       clearMatchFilesBtn.style.display = "inline-flex";
 
+      // Latido lento en el botón que hace continuar el flujo
+      setFlowPulse(recordBtn, isRecordStage && !hasPendingLocalAudio && !iAlreadySent);
+      setFlowPulse(sendLocalBtn, isRecordStage && hasPendingLocalAudio);
+      setFlowPulse(goVoteBtn, isRecordStage && !hasPendingLocalAudio && subsCount >= 1);
+      setFlowPulse(nextRoundBtn, !isRecordStage);
+
       if (isRecordStage) {
+        const catsText = (roomState.categories || ["Default"]).join(", ");
         document.getElementById("recStatusText").textContent =
           hasPendingLocalAudio
-            ? `Grabación lista en tu dispositivo (${subsCount}/${playersCount} enviadas).`
-            : `Etapa de grabación · ${subsCount}/${playersCount} enviaron (máx. 5 seg).`;
+            ? `Grabación lista en tu dispositivo (${subsCount}/${playersCount} enviadas) · Cat: ${catsText}.`
+            : `Etapa de grabación · ${subsCount}/${playersCount} enviaron (máx. 5 seg) · Cat: ${catsText}.`;
       }
     }
 
@@ -1272,17 +1403,24 @@
       const sorted = [...getPlayersArray()].sort((a, b) => (b.score || 0) - (a.score || 0));
       const winner = sorted[0];
       document.getElementById("winnerBanner").textContent = winner
-        ? `Ganador/a: ${winner.name} con ${winner.score || 0} puntos.`
+        ? `🥇 #1 ${winner.name} lidera el ranking con ${winner.score || 0} puntos.`
         : "¡Partida terminada!";
 
       const list = document.getElementById("finalScoresList");
       list.innerHTML = "";
       sorted.forEach((p, idx) => {
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
         const div = document.createElement("div");
         div.className = "player-card";
-        div.innerHTML = `<span>#${idx + 1} ${p.name}</span><span class="score-badge">${p.score || 0} pts</span>`;
+        div.style.animation = `popIn 0.3s ease ${idx * 0.08}s both`;
+        div.innerHTML = `<span>${medal} ${p.name}</span><span class="score-badge">${p.score || 0} pts</span>`;
         list.appendChild(div);
       });
+
+      if (!winnerFanfarePlayed) {
+        winnerFanfarePlayed = true;
+        setTimeout(() => playWinnerFanfare(), 200);
+      }
     }
 
     function clearLocalAudioPreview() {
@@ -1343,24 +1481,46 @@
     }
 
     function syncFromFirebase(data) {
+      if (!data) {
+        roomState = {
+          phase: "lobby",
+          stage: "record",
+          round: 1,
+          totalRounds: 5,
+          categories: ["Default"],
+          currentSoundId: null,
+          players: {},
+          submissions: {},
+          sharedSounds: {}
+        };
+        renderLobbyPlayers();
+        showScreen(lobbyScreen);
+        updateHud();
+        return;
+      }
+
       roomState = {
-        phase: data?.phase || "lobby",
-        stage: data?.stage || "record",
-        round: Number(data?.round || 1),
-        currentSoundId: data?.currentSoundId || null,
-        players: data?.players || {},
-        submissions: data?.submissions || {}
+        phase: data.phase || "lobby",
+        stage: data.stage || "record",
+        round: Number(data.round || 1),
+        totalRounds: Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Number(data.totalRounds || 5))),
+        categories: Array.isArray(data.categories) && data.categories.length ? data.categories : ["Default"],
+        currentSoundId: data.currentSoundId || null,
+        players: data.players || {},
+        submissions: data.submissions || {},
+        sharedSounds: data.sharedSounds || {}
       };
 
       renderLobbyPlayers();
 
       if (roomState.phase === "lobby") {
         lastSyncedRound = 0;
+        winnerFanfarePlayed = false;
         clearLocalAudioPreview();
         showScreen(lobbyScreen);
       } else if (roomState.phase === "round") {
         const soundObj = getCurrentSound();
-        document.getElementById("roundSoundTitle").textContent = soundObj.label;
+        document.getElementById("roundSoundTitle").textContent = `${soundObj.label} (${soundObj.category || "Default"})`;
         document.getElementById("roundSoundHint").textContent = soundObj.hint;
 
         if (lastSyncedRound !== roomState.round) {
@@ -1390,52 +1550,78 @@
       });
     }
 
-    async function joinOrCreateRoom() {
+    function getSelectedCreatorCategories() {
+      const checked = Array.from(document.querySelectorAll(".cat-checkbox:checked")).map(cb => cb.value);
+      return checked.length ? checked : ["Default"];
+    }
+
+    async function confirmRoomAction() {
       const nameInput = document.getElementById("playerNameInput");
       const roomInput = document.getElementById("roomCodeInput");
       const feedback = document.getElementById("lobbyFeedback");
 
       const cleanName = nameInput.value.trim().slice(0, 20);
       if (!cleanName) {
-        feedback.textContent = "Escribí un apodo antes de entrar.";
+        feedback.textContent = "Escribí tu apodo antes de continuar.";
         return;
       }
 
-      const targetCode = (roomInput.value.trim() || roomCode || Math.random().toString(36).slice(2, 7)).toUpperCase();
-      roomCode = targetCode;
-      roomInput.value = targetCode;
+      if (selectedMode === "create") {
+        const chosenCode = (roomInput.value.trim() || Math.random().toString(36).slice(2, 7)).toUpperCase();
+        const chosenRounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Number(document.getElementById("roundsSelect").value || 5)));
+        const chosenCats = getSelectedCreatorCategories();
 
-      const currentPlayers = Object.values(roomState.players || {});
-      const alreadyInside = Boolean(roomState.players && roomState.players[meId]);
+        roomCode = chosenCode;
+        isRoomCreator = true;
+        roomInput.value = chosenCode;
 
-      if (!alreadyInside && currentPlayers.length >= MAX_PLAYERS) {
-        feedback.textContent = `La sala ${targetCode} ya alcanzó el límite de ${MAX_PLAYERS} jugadores.`;
-        updateHud();
-        return;
-      }
-
-      const prevScore = alreadyInside ? (roomState.players[meId].score || 0) : 0;
-      await set(ref(db, `rooms/${targetCode}/players/${meId}`), {
-        id: meId,
-        name: cleanName,
-        score: prevScore
-      });
-
-      if (!roomState.phase) {
-        await update(ref(db, `rooms/${targetCode}`), {
+        await set(ref(db, `rooms/${chosenCode}`), {
           phase: "lobby",
           stage: "record",
-          round: 1
+          round: 1,
+          totalRounds: chosenRounds,
+          categories: chosenCats,
+          players: {
+            [meId]: { id: meId, name: cleanName, score: 0 }
+          },
+          submissions: null,
+          sharedSounds: {}
         });
-      }
 
-      listenToRoom(targetCode);
-      feedback.textContent = `Conectado a la sala ${targetCode}. Compartí este código con hasta 15 jugadores.`;
+        listenToRoom(chosenCode);
+        feedback.textContent = `Sala ${chosenCode} creada (${chosenRounds} rondas · Categorías: ${chosenCats.join(", ")}).`;
+      } else if (selectedMode === "join") {
+        const joinCode = roomInput.value.trim().toUpperCase();
+        if (!joinCode) {
+          feedback.textContent = "Ingresá el código de la sala a la que querés entrar.";
+          return;
+        }
+        roomCode = joinCode;
+        isRoomCreator = false;
+
+        const currentPlayers = Object.values(roomState.players || {});
+        const alreadyInside = Boolean(roomState.players && roomState.players[meId]);
+        if (!alreadyInside && currentPlayers.length >= MAX_PLAYERS) {
+          feedback.textContent = `La sala ${joinCode} ya alcanzó el límite de ${MAX_PLAYERS} jugadores.`;
+          return;
+        }
+
+        const prevScore = alreadyInside ? (roomState.players[meId].score || 0) : 0;
+        await set(ref(db, `rooms/${joinCode}/players/${meId}`), {
+          id: meId,
+          name: cleanName,
+          score: prevScore
+        });
+
+        listenToRoom(joinCode);
+        feedback.textContent = `Entraste a la sala ${joinCode}.`;
+      }
     }
 
     function pickRandomSoundId() {
-      const idx = Math.floor(Math.random() * SOUND_BANK.length);
-      return SOUND_BANK[idx].id;
+      const pool = getAllAvailableSounds();
+      const idx = Math.floor(Math.random() * pool.length);
+      return pool[idx].id;
     }
 
     async function startOrAdvanceRound(nextRoundNum) {
@@ -1467,7 +1653,8 @@
 
       await update(ref(db, `rooms/${roomCode}/players`), playersCopy);
 
-      if ((roomState.round || 1) < TOTAL_ROUNDS) {
+      const totalR = Number(roomState.totalRounds || 5);
+      if ((roomState.round || 1) < totalR) {
         await startOrAdvanceRound((roomState.round || 1) + 1);
       } else {
         await update(ref(db, `rooms/${roomCode}`), {
@@ -1543,6 +1730,62 @@
       }
     }
 
+    document.getElementById("chooseCreateBtn").addEventListener("click", () => {
+      selectedMode = "create";
+      document.getElementById("createOptionsBox").style.display = "block";
+      const confirmBtn = document.getElementById("confirmModeBtn");
+      confirmBtn.style.display = "inline-flex";
+      confirmBtn.textContent = "Crear sala ahora";
+      document.getElementById("roomCodeInput").placeholder = "Código nuevo (ej: FIESTA5)";
+    });
+
+    document.getElementById("chooseJoinBtn").addEventListener("click", () => {
+      selectedMode = "join";
+      document.getElementById("createOptionsBox").style.display = "none";
+      const confirmBtn = document.getElementById("confirmModeBtn");
+      confirmBtn.style.display = "inline-flex";
+      confirmBtn.textContent = "Entrar a la sala";
+      document.getElementById("roomCodeInput").placeholder = "Ingresá el código de sala";
+    });
+
+    document.getElementById("confirmModeBtn").addEventListener("click", confirmRoomAction);
+
+    document.getElementById("addSharedSoundBtn").addEventListener("click", async () => {
+      if (!roomCode || !isRoomCreator) return;
+      const cat = document.getElementById("sharedSoundCat").value;
+      const labelTxt = document.getElementById("sharedSoundLabel").value.trim();
+      const urlTxt = document.getElementById("sharedSoundUrlInput").value.trim();
+      if (!urlTxt) return;
+      const soundId = "shared_" + Date.now().toString(36);
+      await set(ref(db, `rooms/${roomCode}/sharedSounds/${soundId}`), {
+        id: soundId,
+        category: cat,
+        label: `🎧 ${labelTxt || "Sonido compartido"}`,
+        hint: `Audio público en categoría ${cat}`,
+        type: "url",
+        url: urlTxt
+      });
+      document.getElementById("sharedSoundLabel").value = "";
+      document.getElementById("sharedSoundUrlInput").value = "";
+      updateHud();
+    });
+
+    document.getElementById("deleteRoomBtn").addEventListener("click", async () => {
+      const codeToDelete = (document.getElementById("roomCodeInput").value.trim() || roomCode || "").toUpperCase();
+      if (!codeToDelete) {
+        document.getElementById("lobbyFeedback").textContent = "Indicá o abrí un código de sala para borrar sus datos.";
+        return;
+      }
+      await remove(ref(db, `rooms/${codeToDelete}`)).catch(() => {});
+      if (roomCode === codeToDelete) {
+        roomCode = "";
+        isRoomCreator = false;
+      }
+      clearLocalAudioPreview();
+      syncFromFirebase(null);
+      document.getElementById("lobbyFeedback").textContent = `Datos de la sala ${codeToDelete} eliminados.`;
+    });
+
     sendLocalBtn.addEventListener("click", async () => {
       const mePlayer = roomState.players?.[meId];
       if (!roomCode || !mePlayer || !hasPendingLocalAudio) return;
@@ -1558,16 +1801,17 @@
 
     downloadAndClearMineBtn.addEventListener("click", downloadAndClearMyRecording);
     clearMatchFilesBtn.addEventListener("click", clearMatchFiles);
-    document.getElementById("joinCreateBtn").addEventListener("click", joinOrCreateRoom);
 
     document.getElementById("customAudioInput").addEventListener("change", (e) => {
       const files = Array.from(e.target.files || []);
+      const activeCat = isRoomCreator ? getSelectedCreatorCategories()[0] : "Default";
       files.forEach(file => {
         const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
         SOUND_BANK.push({
           id: "custom_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          category: activeCat,
           label: `🎵 ${cleanTitle}`,
-          hint: "Sonido cargado desde archivo de audio",
+          hint: `Sonido local en ${activeCat} (solo audible en este dispositivo)`,
           type: "file",
           url: URL.createObjectURL(file)
         });
@@ -1575,13 +1819,18 @@
       updateHud();
     });
 
-    document.getElementById("startMatchBtn").addEventListener("click", async () => {
+    startMatchBtn.addEventListener("click", async () => {
       if (!roomCode) return;
       const resetPlayers = {};
       Object.entries(roomState.players || {}).forEach(([id, p]) => {
         resetPlayers[id] = { ...p, score: 0 };
       });
-      await update(ref(db, `rooms/${roomCode}/players`), resetPlayers);
+      const updates = { players: resetPlayers };
+      if (isRoomCreator) {
+        updates.totalRounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Number(document.getElementById("roundsSelect").value || roomState.totalRounds || 5)));
+        updates.categories = getSelectedCreatorCategories();
+      }
+      await update(ref(db, `rooms/${roomCode}`), updates);
       await startOrAdvanceRound(1);
     });
 
@@ -1599,6 +1848,7 @@
 
     document.getElementById("playAgainBtn").addEventListener("click", async () => {
       if (!roomCode) return;
+      winnerFanfarePlayed = false;
       const resetPlayers = {};
       Object.entries(roomState.players || {}).forEach(([id, p]) => {
         resetPlayers[id] = { ...p, score: 0 };
